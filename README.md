@@ -4,7 +4,7 @@ PROPOSAL PROYEK AKHIR
 Aplikasi Manajemen Tugas Kelompok: TaskFlow
 
 Mata Kuliah:Mobile Programming  
-**Dosen Pengampu:Pak Mif  
+**Dosen Pengampu:Pak Miftah 
 **Program Studi:Sistem Informasi — Fakultas Saintek, Unipdu Jombang  
 
 ---
