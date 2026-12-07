@@ -63,19 +63,19 @@ Setiap anggota bertanggung jawab penuh atas pengembangan, pengujian, dan present
 
 
 ## Jadwal Pengerjaan (Milestone)
-Pertemuan 10: Finalisasi proposal, struktur folder, dan wireframe navigasi di GitHub.
+* Pertemuan 10: Finalisasi proposal, struktur folder, dan wireframe navigasi di GitHub.
 
-Pertemuan 11: Implementasi modul Login & Register berfungsi.
+* Pertemuan 11: Implementasi modul Login & Register berfungsi.
 
-Pertemuan 12: Integrasi fitur Kamera pada halaman penyelesaian tugas.
+* Pertemuan 12: Integrasi fitur Kamera pada halaman penyelesaian tugas.
 
-Pertemuan 13: Implementasi penyimpanan lokal CRUD menggunakan SQLite.
+* Pertemuan 13: Implementasi penyimpanan lokal CRUD menggunakan SQLite.
 
-Pertemuan 14: Sinkronisasi data ke Cloud Database & integrasi REST API.
+* Pertemuan 14: Sinkronisasi data ke Cloud Database & integrasi REST API.
 
-Pertemuan 15: Pengujian aplikasi, perbaikan bug, dan pembuatan file .apk.
+* Pertemuan 15: Pengujian aplikasi, perbaikan bug, dan pembuatan file .apk.
 
-UAS: Presentasi kelompok dan demo aplikasi langsung.
+* UAS: Presentasi kelompok dan demo aplikasi langsung.
 #### Struktur Direktori Source Code (`lib/`)
 ```text
 lib/
