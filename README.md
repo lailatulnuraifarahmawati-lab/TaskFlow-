@@ -97,27 +97,49 @@ Firebase Storage	Penyimpanan foto bukti pengerjaan
 Local Notifications	Pengingat deadline
 
 **6. Pembagian Tugas Anggota**
+
 **Laila**
+
 •	Merancang UI/UX aplikasi.
+
 •	Membuat Dashboard.
+
 •	Mengatur navigasi dan GetX.
+
 •	Mengintegrasikan seluruh fitur aplikasi.
+
 •	Membuat Login dan Register.
+
 •	Mengintegrasikan Firebase Authentication.
+
 **Siti masito**
+
 •	Membuat profil pengguna.
+
 •	Mengembangkan fitur pembuatan kelompok dan keanggotaan.
+
 •	Membuat manajemen tugas.
+
 •	Mengembangkan Kanban Board.
+
 •	Mengintegrasikan SQLite.
+
 •	Memuat fitur kamera dan bukti pengerjaan.
+
 **Aril**
+
 •	Mengembangkan kalender dan deadline.
+
 •	Mengintegrasikan REST API.
+
 •	Membuat notifikasi.
+
 •	Mengintegrasikan Cloud Firestore dan sinkronisasi data.
+
 •	Membantu pengembangan laporan progres.
+
 	Seluruh anggota ikut melakukan integrasi, pengujian, dan perbaikan aplikasi.
+	
   
 **7. Hasil yang Diharapkan**
 	Aplikasi TaskFlow diharapkan dapat menjadi solusi pengelolaan tugas kelompok mahasiswa yang mudah digunakan, terstruktur, dan terintegrasi. Aplikasi ini tidak hanya digunakan oleh satu kelompok, tetapi dapat digunakan oleh berbagai kelompok mahasiswa dalam satu sistem. Setiap kelompok dapat membuat ruang kerja sendiri, mengundang anggota melalui link, membagikan tugas, dan memantau progres secara realtime.
