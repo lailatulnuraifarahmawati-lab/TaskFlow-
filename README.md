@@ -22,53 +22,101 @@ TASKFLOW — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
 
 
 **3. Fitur Utama Aplikasi**
+
 A. Autentikasi Pengguna
+
 •	Register akun menggunakan email dan password.
+
 •	Login dan logout.
+
 •	Pengelolaan profil pengguna.
+
 B. Manajemen Kelompok
+
 •	Membuat kelompok baru.
+
 •	Menghasilkan Group ID secara otomatis.
+
 •	Menghasilkan kode atau link undangan kelompok.
+
 •	Mengundang anggota melalui WhatsApp atau media lainnya.
+
 •	Bergabung dengan kelompok menggunakan kode atau link undangan.
+
 •	Mengelola anggota dan hak akses kelompok.
+
 •	Berpindah dari satu kelompok ke kelompok lainnya.
+
 C. Dashboard
+
 •	Menampilkan jumlah seluruh tugas.
+
 •	Menampilkan tugas belum dikerjakan.
+
 •	Menampilkan tugas sedang dikerjakan.
+
 •	Menampilkan tugas selesai.
+
 •	Menampilkan deadline terdekat.
+
 •	Menampilkan ringkasan progres kelompok.
+
 D. Manajemen Tugas
+
 •	Menambah tugas.
+
 •	Mengedit dan menghapus tugas.
+
 •	Menentukan prioritas tugas.
+
 •	Menentukan tenggat waktu.
+
 •	Menentukan anggota yang bertanggung jawab.
+
 •	Menambahkan deskripsi tugas.
+
 E. Kanban Board
+
 •	To Do: tugas belum dikerjakan.
+
 •	In Progress: tugas sedang dikerjakan.
+
 •	Done: tugas telah selesai.
+
 •	Memperbarui status pengerjaan tugas.
+
 F. Kalender dan Deadline
+
 •	Menampilkan jadwal tugas.
+
 •	Melihat deadline berdasarkan tanggal.
+
 •	Integrasi REST API untuk memperoleh informasi hari libur.
+
 G. Notifikasi
+
 •	Pengingat deadline.
+
 •	Informasi tugas baru.
+
 •	Pemberitahuan perubahan status tugas.
+
 •	Pengingat tugas yang belum selesai.
+
 H. Bukti Pengerjaan
+
 •	Mengambil foto menggunakan kamera perangkat.
+
 •	Melampirkan foto sebagai bukti pengerjaan tugas.
+
 •	Menampilkan bukti pada detail tugas.
+
 I. Laporan Progres
+
 •	Menampilkan jumlah tugas selesai dan belum selesai.
+
 •	Menampilkan persentase penyelesaian tugas kelompok.
+
 •	Memantau progres setiap anggota.
 
 
