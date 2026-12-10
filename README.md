@@ -8,10 +8,12 @@ TASKFLOW — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
 
 
 **1. Latar Belakang**
+	
 	Dalam kegiatan perkuliahan, mahasiswa sering mendapatkan tugas kelompok yang membutuhkan pembagian pekerjaan, koordinasi antaranggota, serta pengaturan tenggat waktu. Pengelolaan tugas yang hanya mengandalkan pesan grup dapat menyebabkan informasi tidak teratur, pembagian tanggung jawab kurang jelas, dan keterlambatan penyelesaian pekerjaan.
 	Berdasarkan permasalahan tersebut, kami mengusulkan aplikasi TaskFlow, yaitu aplikasi mobile untuk membantu mahasiswa mengelola tugas kelompok secara terstruktur. TaskFlow dirancang agar dapat digunakan oleh banyak kelompok mahasiswa dalam satu aplikasi. Setiap pengguna dapat membuat akun pribadi, membuat kelompok sendiri, atau bergabung dengan kelompok lain melalui kode maupun link undangan. Setiap kelompok memiliki ruang kerja dan data tugas masing-masing sehingga tidak tercampur dengan kelompok lainnya.
   
 **2. Tujuan**
+
 1. Mempermudah mahasiswa dalam mengelola tugas kelompok.
 2. Memudahkan pembagian tugas dan tanggung jawab kepada anggota.
 3. Memantau status dan perkembangan pengerjaan tugas.
@@ -133,6 +135,7 @@ Alur penggunaannya:
 	Setiap kelompok memiliki data anggota, tugas, kalender, dan laporan masing-masing. Dengan demikian, data antar kelompok tidak tercampur dan aksesnya dibatasi berdasarkan keanggotaan.
 
 **5. Teknologi yang Digunakan**
+
 Teknologi	Kegunaan
 Flutter dan Dart	Pengembangan aplikasi mobile
 GetX	State management dan navigasi
@@ -190,8 +193,10 @@ Local Notifications	Pengingat deadline
 	
   
 **7. Hasil yang Diharapkan**
+
 	Aplikasi TaskFlow diharapkan dapat menjadi solusi pengelolaan tugas kelompok mahasiswa yang mudah digunakan, terstruktur, dan terintegrasi. Aplikasi ini tidak hanya digunakan oleh satu kelompok, tetapi dapat digunakan oleh berbagai kelompok mahasiswa dalam satu sistem. Setiap kelompok dapat membuat ruang kerja sendiri, mengundang anggota melalui link, membagikan tugas, dan memantau progres secara realtime.
   
 **8. Penutup**
+
 	Demikian proposal proyek akhir TaskFlow ini disusun sebagai rancangan pengembangan aplikasi Mobile Programming. Kami berharap aplikasi ini dapat memenuhi kompetensi praktikum serta memberikan manfaat dalam membantu mahasiswa mengelola tugas kelompok secara lebih efektif, terorganisasi, dan kolaboratif.
 
