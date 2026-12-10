@@ -4,7 +4,7 @@ TASKFLOW — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
 **Anggota Kelompok :**
 1.	Lailatul Nur Aifa Rahmawati (4124007)
 2.	Siti Masito (4124011)
-3.	Asykaril Kafifulloh (4124048
+3.	Asykaril Kafifulloh (4124048)
 
 
 **1. Latar Belakang**
