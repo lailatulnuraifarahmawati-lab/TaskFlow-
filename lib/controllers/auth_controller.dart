@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../config/app_constants.dart';
+import '../models/taskflow_models.dart';
 import '../services/auth_service.dart';
 
 /// Controller terpusat untuk mengelola status autentikasi, token terenkripsi,
@@ -23,6 +24,9 @@ class AuthController extends GetxController {
         authService = authService ?? AuthService(),
         prefs = prefs ?? GetStorage();
 
+  static const String _localAccountsKey = 'local_registered_accounts';
+  static const String _prefProfilesKey = 'user_profiles_map';
+
   final isLoggedIn = false.obs;
   final isLoading = false.obs;
   final isCheckingSession = true.obs;
@@ -32,6 +36,10 @@ class AuthController extends GetxController {
   final apiKey = ''.obs;
   final isDarkMode = false.obs;
   final anggotaKelompok = <AnggotaKelompok>[].obs;
+  final userProfile = const UserProfile(
+    fullName: 'Pengguna TaskFlow',
+    email: '',
+  ).obs;
 
   @override
   void onInit() {
@@ -71,6 +79,7 @@ class AuthController extends GetxController {
       if (savedToken != null && savedToken.isNotEmpty) {
         token.value = savedToken;
         userEmail.value = savedEmail ?? AppConstants.demoEmail;
+        _loadProfileForEmail(userEmail.value);
         isLoggedIn.value = true;
         if (autoNavigate) {
           Get.offAllNamed('/catatan');
@@ -110,8 +119,8 @@ class AuthController extends GetxController {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         receivedToken = _buildSampleJwt(email.trim());
       } else {
-        receivedToken = await authService.loginApi(
-          email,
+        receivedToken = await _loginWithLocalFallback(
+          email.trim(),
           password,
           apiKey: effectiveKey,
         );
@@ -128,6 +137,7 @@ class AuthController extends GetxController {
 
       token.value = receivedToken;
       userEmail.value = email.trim();
+      _loadProfileForEmail(userEmail.value);
       isLoggedIn.value = true;
 
       Get.snackbar(
@@ -176,12 +186,12 @@ class AuthController extends GetxController {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         receivedToken = _buildSampleJwt(email.trim(), name: fullName);
       } else {
-        final result = await authService.registerApi(
-          email,
+        receivedToken = await _registerWithLocalFallback(
+          email.trim(),
           password,
+          fullName: fullName,
           apiKey: effectiveKey,
         );
-        receivedToken = result.token;
       }
 
       await storage.write(
@@ -195,6 +205,10 @@ class AuthController extends GetxController {
 
       token.value = receivedToken;
       userEmail.value = email.trim();
+      _loadProfileForEmail(userEmail.value, fallbackName: fullName);
+      if (fullName != null && fullName.trim().isNotEmpty) {
+        updateProfile(fullName: fullName.trim());
+      }
       isLoggedIn.value = true;
 
       Get.snackbar(
@@ -252,6 +266,138 @@ class AuthController extends GetxController {
   void resetAnggotaKelompok() {
     anggotaKelompok.assignAll(AppConstants.defaultAnggotaKelompok);
     prefs.remove(AppConstants.prefGroupMembersKey);
+  }
+
+  void _loadProfileForEmail(String email, {String? fallbackName}) {
+    final normalized = email.trim().toLowerCase();
+    final raw = prefs.read<Map<dynamic, dynamic>>(_prefProfilesKey);
+    if (raw != null && raw[normalized] is Map) {
+      final map = Map<String, dynamic>.from(raw[normalized] as Map);
+      userProfile.value = UserProfile.fromJson(map).copyWith(email: email);
+      return;
+    }
+
+    final derivedName = (fallbackName != null && fallbackName.trim().isNotEmpty)
+        ? fallbackName.trim()
+        : (email.contains('@') ? email.split('@').first : 'Pengguna TaskFlow');
+    userProfile.value = UserProfile(
+      fullName: derivedName,
+      email: email,
+    );
+  }
+
+  void updateProfile({
+    String? fullName,
+    String? roleTitle,
+    String? bio,
+  }) {
+    final current = userProfile.value;
+    final updated = current.copyWith(
+      fullName: (fullName != null && fullName.trim().isNotEmpty)
+          ? fullName.trim()
+          : current.fullName,
+      email: userEmail.value.isNotEmpty ? userEmail.value : current.email,
+      roleTitle: (roleTitle != null && roleTitle.trim().isNotEmpty)
+          ? roleTitle.trim()
+          : current.roleTitle,
+      bio: (bio != null && bio.trim().isNotEmpty) ? bio.trim() : current.bio,
+    );
+    userProfile.value = updated;
+
+    final key = updated.email.trim().toLowerCase();
+    if (key.isNotEmpty) {
+      final raw = prefs.read<Map<dynamic, dynamic>>(_prefProfilesKey);
+      final profiles = raw != null
+          ? Map<String, dynamic>.from(raw)
+          : <String, dynamic>{};
+      profiles[key] = updated.toJson();
+      prefs.write(_prefProfilesKey, profiles);
+    }
+  }
+
+  Future<String> _loginWithLocalFallback(
+    String email,
+    String password, {
+    String? apiKey,
+  }) async {
+    final localAccounts = await _readLocalAccounts();
+    final normalizedEmail = email.toLowerCase();
+    final localAccount = localAccounts[normalizedEmail];
+
+    try {
+      return await authService.loginApi(
+        email,
+        password,
+        apiKey: apiKey,
+      );
+    } catch (e) {
+      if (localAccount is Map<String, dynamic>) {
+        if (localAccount['password'] == password) {
+          return _buildSampleJwt(
+            email,
+            name: localAccount['name']?.toString(),
+          );
+        }
+        throw Exception('Password tidak sesuai untuk akun terdaftar');
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> _registerWithLocalFallback(
+    String email,
+    String password, {
+    String? fullName,
+    String? apiKey,
+  }) async {
+    try {
+      final result = await authService.registerApi(
+        email,
+        password,
+        apiKey: apiKey,
+      );
+      await _saveLocalAccount(email, password, fullName: fullName);
+      return result.token;
+    } catch (e) {
+      final message = e.toString().toLowerCase();
+      final isReqresRestriction = message.contains('api key') ||
+          message.contains('defined users') ||
+          message.contains('401') ||
+          message.contains('failed host lookup') ||
+          message.contains('clientexception');
+      if (!isReqresRestriction) rethrow;
+
+      await _saveLocalAccount(email, password, fullName: fullName);
+      return _buildSampleJwt(email, name: fullName);
+    }
+  }
+
+  Future<Map<String, dynamic>> _readLocalAccounts() async {
+    final raw = await storage.read(key: _localAccountsKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {
+      // Abaikan data akun lokal yang korup.
+    }
+    return {};
+  }
+
+  Future<void> _saveLocalAccount(
+    String email,
+    String password, {
+    String? fullName,
+  }) async {
+    final accounts = await _readLocalAccounts();
+    accounts[email.toLowerCase()] = {
+      'password': password,
+      if (fullName != null && fullName.isNotEmpty) 'name': fullName,
+    };
+    await storage.write(
+      key: _localAccountsKey,
+      value: jsonEncode(accounts),
+    );
   }
 
   /// Membuat contoh token berformat JWT (Header.Payload.Signature) untuk demo edukasi.

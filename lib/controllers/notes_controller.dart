@@ -1,10 +1,35 @@
+import 'dart:math';
+
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../config/app_constants.dart';
 import '../controllers/auth_controller.dart';
+import '../models/taskflow_models.dart';
+import '../services/holiday_service.dart';
 
-/// Model tugas & catatan kelompok pada Aplikasi Manajemen Tugas Kelompok.
+/// Ringkasan progres pengerjaan tugas per anggota kelompok.
+class MemberProgressReport {
+  final String nama;
+  final String peran;
+  final int total;
+  final int selesai;
+  final int berbukti;
+
+  const MemberProgressReport({
+    required this.nama,
+    required this.peran,
+    required this.total,
+    required this.selesai,
+    required this.berbukti,
+  });
+
+  int get belumSelesai => total - selesai;
+  double get rasio => total == 0 ? 0.0 : selesai / total;
+  int get persen => (rasio * 100).round();
+}
+
+/// Model tugas & catatan kelompok pada Aplikasi TaskFlow.
 class GroupTaskItem {
   final String id;
   final String judul;
@@ -12,7 +37,11 @@ class GroupTaskItem {
   final String penanggungJawab;
   final String prioritas;
   final String tenggat;
-  final bool selesai;
+  final String? dueDateIso;
+  final TaskStatus status;
+  final String? buktiFotoBase64;
+  final String? buktiCatatan;
+  final String? buktiWaktu;
 
   const GroupTaskItem({
     required this.id,
@@ -21,8 +50,20 @@ class GroupTaskItem {
     required this.penanggungJawab,
     required this.prioritas,
     required this.tenggat,
-    this.selesai = false,
+    this.dueDateIso,
+    this.status = TaskStatus.todo,
+    this.buktiFotoBase64,
+    this.buktiCatatan,
+    this.buktiWaktu,
   });
+
+  bool get selesai => status == TaskStatus.done;
+
+  bool get adaBukti =>
+      buktiFotoBase64 != null && buktiFotoBase64!.trim().isNotEmpty;
+
+  DateTime? get dueDate =>
+      dueDateIso != null ? DateTime.tryParse(dueDateIso!) : null;
 
   GroupTaskItem copyWith({
     String? judul,
@@ -30,8 +71,19 @@ class GroupTaskItem {
     String? penanggungJawab,
     String? prioritas,
     String? tenggat,
+    String? dueDateIso,
+    TaskStatus? status,
     bool? selesai,
+    String? buktiFotoBase64,
+    String? buktiCatatan,
+    String? buktiWaktu,
+    bool clearProof = false,
   }) {
+    final resolvedStatus = status ??
+        (selesai != null
+            ? (selesai ? TaskStatus.done : TaskStatus.todo)
+            : this.status);
+
     return GroupTaskItem(
       id: id,
       judul: judul ?? this.judul,
@@ -39,7 +91,12 @@ class GroupTaskItem {
       penanggungJawab: penanggungJawab ?? this.penanggungJawab,
       prioritas: prioritas ?? this.prioritas,
       tenggat: tenggat ?? this.tenggat,
-      selesai: selesai ?? this.selesai,
+      dueDateIso: dueDateIso ?? this.dueDateIso,
+      status: resolvedStatus,
+      buktiFotoBase64:
+          clearProof ? null : (buktiFotoBase64 ?? this.buktiFotoBase64),
+      buktiCatatan: clearProof ? null : (buktiCatatan ?? this.buktiCatatan),
+      buktiWaktu: clearProof ? null : (buktiWaktu ?? this.buktiWaktu),
     );
   }
 
@@ -50,10 +107,16 @@ class GroupTaskItem {
         'penanggungJawab': penanggungJawab,
         'prioritas': prioritas,
         'tenggat': tenggat,
+        if (dueDateIso != null) 'dueDateIso': dueDateIso,
+        'status': status.name,
         'selesai': selesai,
+        if (buktiFotoBase64 != null) 'buktiFotoBase64': buktiFotoBase64,
+        if (buktiCatatan != null) 'buktiCatatan': buktiCatatan,
+        if (buktiWaktu != null) 'buktiWaktu': buktiWaktu,
       };
 
   factory GroupTaskItem.fromJson(Map<String, dynamic> json) {
+    final bool? legacyDone = json['selesai'] is bool ? json['selesai'] as bool : null;
     return GroupTaskItem(
       id: json['id']?.toString() ?? '',
       judul: json['judul']?.toString() ?? '',
@@ -61,98 +124,570 @@ class GroupTaskItem {
       penanggungJawab: json['penanggungJawab']?.toString() ?? 'Tim Kelompok',
       prioritas: json['prioritas']?.toString() ?? 'Sedang',
       tenggat: json['tenggat']?.toString() ?? 'Minggu Ini',
-      selesai: json['selesai'] == true,
+      dueDateIso: json['dueDateIso']?.toString(),
+      status: TaskStatus.fromString(
+        json['status']?.toString(),
+        fallbackSelesai: legacyDone,
+      ),
+      buktiFotoBase64: json['buktiFotoBase64']?.toString(),
+      buktiCatatan: json['buktiCatatan']?.toString(),
+      buktiWaktu: json['buktiWaktu']?.toString(),
     );
   }
 }
 
-/// Controller untuk mengelola daftar tugas & catatan kelompok serta uji Bearer API.
+/// Controller terpusat TaskFlow: isolasi multi-kelompok, tugas & Kanban,
+/// kalender + REST API hari libur, notifikasi, bukti foto, dan laporan progres.
 class NotesController extends GetxController {
-  final GetStorage prefs = GetStorage();
+  static const String _prefGroupsKey = 'taskflow_groups_v2';
+  static const String _prefActiveGroupIdKey = 'taskflow_active_group_id_v2';
 
+  final GetStorage prefs = GetStorage();
+  final HolidayService holidayService;
+
+  NotesController({HolidayService? holidayService})
+      : holidayService = holidayService ?? HolidayService();
+
+  final groups = <TaskGroup>[].obs;
+  final activeGroupId = ''.obs;
   final tasks = <GroupTaskItem>[].obs;
-  final selectedFilter = 'Semua'.obs; // Semua | Proses | Selesai
+  final notifications = <AppNotificationItem>[].obs;
+
+  final selectedFilter = 'Semua'.obs; // Semua | To Do | In Progress | Done
+  final searchQuery = ''.obs;
+
+  final holidays = <HolidayItem>[].obs;
+  final isLoadingHolidays = false.obs;
+  final holidaySourceLabel = ''.obs;
+  final holidayFromApi = false.obs;
+
   final isTestingApi = false.obs;
   final apiTestResult = Rxn<Map<String, dynamic>>();
 
   @override
   void onInit() {
     super.onInit();
-    _loadTasks();
+    _loadGroups();
+    loadHolidays(DateTime.now().year);
   }
 
-  void _loadTasks() {
-    final stored = prefs.read<List<dynamic>>(AppConstants.prefTasksKey);
+  TaskGroup? get activeGroup {
+    for (final g in groups) {
+      if (g.id == activeGroupId.value) return g;
+    }
+    return groups.isNotEmpty ? groups.first : null;
+  }
+
+  List<GroupMember> get activeMembers => activeGroup?.members ?? const [];
+
+  GroupAccessRole get currentUserAccess {
+    final auth = Get.find<AuthController>();
+    final email = auth.userEmail.value.trim().toLowerCase();
+    for (final m in activeMembers) {
+      if (m.email.isNotEmpty && m.email.toLowerCase() == email) {
+        return m.akses;
+      }
+    }
+    // Pemilik sesi default memiliki akses Admin agar demo/pengujian lancar.
+    return GroupAccessRole.admin;
+  }
+
+  bool get canEditTasks => currentUserAccess.canEdit;
+
+  void _loadGroups() {
+    final stored = prefs.read<List<dynamic>>(_prefGroupsKey);
     if (stored != null && stored.isNotEmpty) {
-      tasks.assignAll(
-        stored
+      final parsed = stored
+          .whereType<Map>()
+          .map((e) => TaskGroup.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      if (parsed.isNotEmpty) {
+        groups.assignAll(parsed);
+        final savedActive = prefs.read<String>(_prefActiveGroupIdKey);
+        final exists = parsed.any((g) => g.id == savedActive);
+        activeGroupId.value = exists ? savedActive! : parsed.first.id;
+        _hydrateActiveGroupData();
+        return;
+      }
+    }
+
+    // Inisialisasi kelompok bawaan dari data anggota & tugas sebelumnya.
+    final auth = Get.find<AuthController>();
+    final defaultMembers = auth.anggotaKelompok.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final m = entry.value;
+      return GroupMember(
+        id: 'm_${idx + 1}',
+        nama: m.nama,
+        email: idx == 0 ? auth.userEmail.value : '',
+        nim: m.nim,
+        peran: m.peran,
+        akses: idx == 0 ? GroupAccessRole.admin : GroupAccessRole.editor,
+      );
+    }).toList();
+
+    final now = DateTime.now();
+    String isoDaysFromNow(int days) {
+      final d = DateTime(now.year, now.month, now.day).add(Duration(days: days));
+      return d.toIso8601String().split('T').first;
+    }
+
+    String memberAt(int idx) =>
+        idx < defaultMembers.length ? defaultMembers[idx].nama : 'Tim Kelompok';
+
+    final legacyStoredTasks = prefs.read<List<dynamic>>(AppConstants.prefTasksKey);
+    final initialTasks = (legacyStoredTasks != null && legacyStoredTasks.isNotEmpty)
+        ? legacyStoredTasks
             .whereType<Map>()
             .map((e) => GroupTaskItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-      );
+            .toList()
+        : [
+            GroupTaskItem(
+              id: 't1',
+              judul: 'Implementasi Form Login & Validasi',
+              deskripsi:
+                  'Membuat Form + GlobalKey<FormState> untuk validasi email & password kuat.',
+              penanggungJawab: memberAt(1),
+              prioritas: 'Tinggi',
+              tenggat: formatShortDate(DateTime.now().subtract(const Duration(days: 1))),
+              dueDateIso: isoDaysFromNow(-1),
+              status: TaskStatus.done,
+            ),
+            GroupTaskItem(
+              id: 't2',
+              judul: 'Integrasi POST Login ke reqres.in',
+              deskripsi:
+                  'Mengirim kredensial ke REST API dan menerima token autentikasi.',
+              penanggungJawab: memberAt(2),
+              prioritas: 'Tinggi',
+              tenggat: formatShortDate(DateTime.now()),
+              dueDateIso: isoDaysFromNow(0),
+              status: TaskStatus.done,
+            ),
+            GroupTaskItem(
+              id: 't3',
+              judul: 'Simpan Token di FlutterSecureStorage',
+              deskripsi:
+                  'Mengamankan token login secara terenkripsi agar tidak tersimpan plain text.',
+              penanggungJawab: memberAt(0),
+              prioritas: 'Tinggi',
+              tenggat: formatShortDate(DateTime.now().add(const Duration(days: 1))),
+              dueDateIso: isoDaysFromNow(1),
+              status: TaskStatus.inProgress,
+            ),
+            GroupTaskItem(
+              id: 't4',
+              judul: 'Proteksi Halaman dengan AuthMiddleware',
+              deskripsi:
+                  'Mencegah akses langsung ke /catatan tanpa status login aktif.',
+              penanggungJawab: memberAt(3),
+              prioritas: 'Sedang',
+              tenggat: formatShortDate(DateTime.now().add(const Duration(days: 3))),
+              dueDateIso: isoDaysFromNow(3),
+              status: TaskStatus.todo,
+            ),
+          ];
+
+    final initialGroup = TaskGroup(
+      id: 'TF-1101',
+      nama: 'Kelompok Mobile P11',
+      deskripsi: 'Workspace utama tugas & catatan kelompok Pertemuan 11.',
+      inviteCode: 'INV-TF1101',
+      members: defaultMembers,
+      rawTasks: initialTasks.map((t) => t.toJson()).toList(),
+      notifications: _buildInitialNotifications(initialTasks),
+    );
+
+    groups.assignAll([initialGroup]);
+    activeGroupId.value = initialGroup.id;
+    _hydrateActiveGroupData();
+    _persistGroups();
+  }
+
+  List<AppNotificationItem> _buildInitialNotifications(
+    List<GroupTaskItem> sourceTasks,
+  ) {
+    final nowIso = DateTime.now().toIso8601String();
+    final pending = sourceTasks.where((t) => !t.selesai).length;
+    return [
+      AppNotificationItem(
+        id: 'n_welcome',
+        title: 'Pengingat Tugas Belum Selesai',
+        message: 'Masih ada $pending tugas yang perlu diselesaikan bersama tim.',
+        type: AppNotificationType.reminder,
+        createdAtIso: nowIso,
+      ),
+      if (sourceTasks.any((t) => !t.selesai && t.dueDate != null))
+        AppNotificationItem(
+          id: 'n_deadline',
+          title: 'Deadline Terdekat',
+          message:
+              'Periksa tugas "${sourceTasks.firstWhere((t) => !t.selesai).judul}" yang mendekati tenggat.',
+          type: AppNotificationType.deadline,
+          createdAtIso: nowIso,
+          taskId: sourceTasks.firstWhere((t) => !t.selesai).id,
+        ),
+    ];
+  }
+
+  void _hydrateActiveGroupData() {
+    final group = activeGroup;
+    if (group == null) {
+      tasks.clear();
+      notifications.clear();
       return;
     }
 
-    final members = Get.find<AuthController>().anggotaKelompok;
-    String memberAt(int index) =>
-        index < members.length ? members[index].nama : 'Anggota Kelompok';
+    tasks.assignAll(
+      group.rawTasks.map((raw) => GroupTaskItem.fromJson(raw)).toList(),
+    );
+    notifications.assignAll(group.notifications);
 
-    tasks.assignAll([
-      GroupTaskItem(
-        id: 't1',
-        judul: 'Implementasi Form Login & Validasi',
-        deskripsi:
-            'Membuat Form + GlobalKey<FormState> untuk validasi email & password (min 6 karakter).',
-        penanggungJawab: memberAt(1),
-        prioritas: 'Tinggi',
-        tenggat: 'Pertemuan 11',
-        selesai: true,
-      ),
-      GroupTaskItem(
-        id: 't2',
-        judul: 'Integrasi POST Login ke reqres.in',
-        deskripsi:
-            'Mengirim kredensial ke REST API dan menerima token autentikasi.',
-        penanggungJawab: memberAt(2),
-        prioritas: 'Tinggi',
-        tenggat: 'Pertemuan 11',
-        selesai: true,
-      ),
-      GroupTaskItem(
-        id: 't3',
-        judul: 'Simpan Token di FlutterSecureStorage',
-        deskripsi:
-            'Mengamankan token login secara terenkripsi agar tidak tersimpan plain text.',
-        penanggungJawab: memberAt(0),
-        prioritas: 'Tinggi',
-        tenggat: 'Besok',
-        selesai: false,
-      ),
-      GroupTaskItem(
-        id: 't4',
-        judul: 'Proteksi Halaman dengan AuthMiddleware',
-        deskripsi:
-            'Mencegah akses langsung ke /catatan tanpa status login aktif.',
-        penanggungJawab: memberAt(3),
-        prioritas: 'Sedang',
-        tenggat: 'Akhir Pekan',
-        selesai: false,
-      ),
-    ]);
+    // Sinkronkan juga daftar anggota ke AuthController agar dialog/komponen lama tetap selaras.
+    final auth = Get.find<AuthController>();
+    auth.anggotaKelompok.assignAll(
+      group.members.map((m) => m.toAnggotaKelompok()).toList(),
+    );
   }
+
+  void _commitActiveGroupState() {
+    final idx = groups.indexWhere((g) => g.id == activeGroupId.value);
+    if (idx == -1) return;
+    groups[idx] = groups[idx].copyWith(
+      rawTasks: tasks.map((t) => t.toJson()).toList(),
+      notifications: notifications.toList(),
+    );
+    groups.refresh();
+    _persistGroups();
+  }
+
+  void _persistGroups() {
+    prefs.write(_prefGroupsKey, groups.map((g) => g.toJson()).toList());
+    prefs.write(_prefActiveGroupIdKey, activeGroupId.value);
+    // Jaga kompatibilitas kunci tugas lama untuk kelompok aktif.
+    prefs.write(
+      AppConstants.prefTasksKey,
+      tasks.map((e) => e.toJson()).toList(),
+    );
+  }
+
+  // --- Manajemen Kelompok (B) ---
+
+  void switchGroup(String groupId) {
+    if (activeGroupId.value == groupId) return;
+    final exists = groups.any((g) => g.id == groupId);
+    if (!exists) return;
+    activeGroupId.value = groupId;
+    _hydrateActiveGroupData();
+    _persistGroups();
+  }
+
+  TaskGroup createGroup({
+    required String nama,
+    String? deskripsi,
+  }) {
+    final rand = Random();
+    final numCode = 1000 + rand.nextInt(9000);
+    final suffix = List.generate(
+      4,
+      (_) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand.nextInt(32)],
+    ).join();
+    final groupId = 'TF-$numCode';
+    final inviteCode = 'INV-$suffix';
+
+    final auth = Get.find<AuthController>();
+    final creatorName = auth.userProfile.value.fullName.trim().isNotEmpty
+        ? auth.userProfile.value.fullName.trim()
+        : (auth.userEmail.value.isNotEmpty ? auth.userEmail.value : 'Ketua');
+
+    final creator = GroupMember(
+      id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+      nama: creatorName,
+      email: auth.userEmail.value,
+      nim: '-',
+      peran: 'Admin Kelompok',
+      akses: GroupAccessRole.admin,
+    );
+
+    final newGroup = TaskGroup(
+      id: groupId,
+      nama: nama.trim(),
+      deskripsi: (deskripsi ?? '').trim().isEmpty
+          ? 'Kelompok kerja baru di TaskFlow.'
+          : deskripsi!.trim(),
+      inviteCode: inviteCode,
+      members: [creator],
+      rawTasks: const [],
+      notifications: [
+        AppNotificationItem(
+          id: 'n_${DateTime.now().millisecondsSinceEpoch}',
+          title: 'Kelompok Baru Dibuat',
+          message:
+              'Kelompok "${nama.trim()}" siap digunakan dengan Group ID $groupId.',
+          type: AppNotificationType.reminder,
+          createdAtIso: DateTime.now().toIso8601String(),
+        ),
+      ],
+    );
+
+    groups.insert(0, newGroup);
+    activeGroupId.value = newGroup.id;
+    _hydrateActiveGroupData();
+    _persistGroups();
+    return newGroup;
+  }
+
+  /// Bergabung ke kelompok menggunakan Group ID (TF-XXXX), kode undangan (INV-XXXX),
+  /// atau link undangan (https://taskflow.app/join/INV-XXXX).
+  TaskGroup? joinGroupByCodeOrLink(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+
+    var token = trimmed;
+    if (token.contains('/join/')) {
+      token = token.split('/join/').last.split('?').first.trim();
+    }
+    final upperToken = token.toUpperCase();
+
+    final auth = Get.find<AuthController>();
+    final myEmail = auth.userEmail.value.trim();
+    final myName = auth.userProfile.value.fullName.trim().isNotEmpty
+        ? auth.userProfile.value.fullName.trim()
+        : (myEmail.isNotEmpty ? myEmail : 'Anggota Baru');
+
+    final existingIdx = groups.indexWhere(
+      (g) =>
+          g.id.toUpperCase() == upperToken ||
+          g.inviteCode.toUpperCase() == upperToken,
+    );
+
+    if (existingIdx != -1) {
+      final target = groups[existingIdx];
+      final alreadyMember = target.members.any(
+        (m) =>
+            (myEmail.isNotEmpty &&
+                m.email.toLowerCase() == myEmail.toLowerCase()) ||
+            m.nama.toLowerCase() == myName.toLowerCase(),
+      );
+      if (!alreadyMember) {
+        final updatedMembers = [
+          ...target.members,
+          GroupMember(
+            id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+            nama: myName,
+            email: myEmail,
+            nim: '-',
+            peran: 'Anggota Undangan',
+            akses: GroupAccessRole.editor,
+          ),
+        ];
+        groups[existingIdx] = target.copyWith(members: updatedMembers);
+      }
+      activeGroupId.value = target.id;
+      _hydrateActiveGroupData();
+      _persistGroups();
+      return groups[existingIdx];
+    }
+
+    // Jika kode/link berasal dari kelompok lain (simulasi sinkronisasi lintas perangkat)
+    if (upperToken.startsWith('INV-') || upperToken.startsWith('TF-')) {
+      final groupId = upperToken.startsWith('TF-')
+          ? upperToken
+          : 'TF-${upperToken.replaceFirst('INV-', '')}';
+      final inviteCode = upperToken.startsWith('INV-')
+          ? upperToken
+          : 'INV-${upperToken.replaceFirst('TF-', '')}';
+
+      final joinedGroup = TaskGroup(
+        id: groupId,
+        nama: 'Kelompok $groupId',
+        deskripsi: 'Bergabung melalui kode undangan $inviteCode.',
+        inviteCode: inviteCode,
+        members: [
+          GroupMember(
+            id: 'm_owner',
+            nama: 'Admin ($groupId)',
+            email: 'admin@taskflow.app',
+            nim: '-',
+            peran: 'Admin Kelompok',
+            akses: GroupAccessRole.admin,
+          ),
+          GroupMember(
+            id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+            nama: myName,
+            email: myEmail,
+            nim: '-',
+            peran: 'Anggota',
+            akses: GroupAccessRole.editor,
+          ),
+        ],
+        rawTasks: [
+          GroupTaskItem(
+            id: 't_join_${DateTime.now().millisecondsSinceEpoch}',
+            judul: 'Koordinasi Awal Kelompok $groupId',
+            deskripsi: 'Menyamakan pembagian tugas setelah bergabung via undangan.',
+            penanggungJawab: myName,
+            prioritas: 'Sedang',
+            tenggat: formatShortDate(DateTime.now().add(const Duration(days: 2))),
+            dueDateIso: DateTime.now()
+                .add(const Duration(days: 2))
+                .toIso8601String()
+                .split('T')
+                .first,
+            status: TaskStatus.todo,
+          ).toJson(),
+        ],
+        notifications: [
+          AppNotificationItem(
+            id: 'n_join_${DateTime.now().millisecondsSinceEpoch}',
+            title: 'Berhasil Bergabung',
+            message: 'Anda bergabung ke Kelompok $groupId ($inviteCode).',
+            type: AppNotificationType.reminder,
+            createdAtIso: DateTime.now().toIso8601String(),
+          ),
+        ],
+      );
+
+      groups.insert(0, joinedGroup);
+      activeGroupId.value = joinedGroup.id;
+      _hydrateActiveGroupData();
+      _persistGroups();
+      return joinedGroup;
+    }
+
+    return null;
+  }
+
+  void addMember({
+    required String nama,
+    String email = '',
+    String nim = '-',
+    String peran = 'Anggota',
+    GroupAccessRole akses = GroupAccessRole.editor,
+  }) {
+    final idx = groups.indexWhere((g) => g.id == activeGroupId.value);
+    if (idx == -1) return;
+    final member = GroupMember(
+      id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+      nama: nama.trim(),
+      email: email.trim(),
+      nim: nim.trim().isEmpty ? '-' : nim.trim(),
+      peran: peran.trim().isEmpty ? 'Anggota' : peran.trim(),
+      akses: akses,
+    );
+    groups[idx] = groups[idx].copyWith(
+      members: [...groups[idx].members, member],
+    );
+    _hydrateActiveGroupData();
+    _persistGroups();
+  }
+
+  void updateMemberAccess(String memberId, GroupAccessRole newAccess) {
+    final idx = groups.indexWhere((g) => g.id == activeGroupId.value);
+    if (idx == -1) return;
+    final updated = groups[idx]
+        .members
+        .map((m) => m.id == memberId ? m.copyWith(akses: newAccess) : m)
+        .toList();
+    groups[idx] = groups[idx].copyWith(members: updated);
+    _hydrateActiveGroupData();
+    _persistGroups();
+  }
+
+  void removeMember(String memberId) {
+    final idx = groups.indexWhere((g) => g.id == activeGroupId.value);
+    if (idx == -1 || groups[idx].members.length <= 1) return;
+    final updated =
+        groups[idx].members.where((m) => m.id != memberId).toList();
+    groups[idx] = groups[idx].copyWith(members: updated);
+    _hydrateActiveGroupData();
+    _persistGroups();
+  }
+
+  // --- Filter & Ringkasan Tugas (C, D, E, I) ---
 
   List<GroupTaskItem> get filteredTasks {
-    switch (selectedFilter.value) {
-      case 'Proses':
-        return tasks.where((t) => !t.selesai).toList();
-      case 'Selesai':
-        return tasks.where((t) => t.selesai).toList();
-      default:
-        return tasks;
-    }
+    final query = searchQuery.value.trim().toLowerCase();
+    return tasks.where((t) {
+      final matchesFilter = switch (selectedFilter.value) {
+        'To Do' || 'Proses' => t.status == TaskStatus.todo,
+        'In Progress' => t.status == TaskStatus.inProgress,
+        'Done' || 'Selesai' => t.status == TaskStatus.done,
+        _ => true,
+      };
+      if (!matchesFilter) return false;
+      if (query.isEmpty) return true;
+      return t.judul.toLowerCase().contains(query) ||
+          t.deskripsi.toLowerCase().contains(query) ||
+          t.penanggungJawab.toLowerCase().contains(query);
+    }).toList();
   }
 
-  int get completedCount => tasks.where((t) => t.selesai).length;
+  List<GroupTaskItem> tasksByStatus(TaskStatus status) =>
+      tasks.where((t) => t.status == status).toList();
+
+  int get todoCount => tasks.where((t) => t.status == TaskStatus.todo).length;
+  int get inProgressCount =>
+      tasks.where((t) => t.status == TaskStatus.inProgress).length;
+  int get completedCount =>
+      tasks.where((t) => t.status == TaskStatus.done).length;
+  int get pendingCount => tasks.length - completedCount;
+  int get proofCount => tasks.where((t) => t.adaBukti).length;
+
+  double get completionRatio =>
+      tasks.isEmpty ? 0.0 : completedCount / tasks.length;
+  int get completionPercent => (completionRatio * 100).round();
+
+  List<GroupTaskItem> get upcomingDeadlines {
+    final pending = tasks.where((t) => !t.selesai).toList();
+    pending.sort((a, b) {
+      final da = a.dueDate;
+      final db = b.dueDate;
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da.compareTo(db);
+    });
+    return pending;
+  }
+
+  GroupTaskItem? findTaskById(String id) {
+    for (final t in tasks) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  List<MemberProgressReport> memberProgressReports(
+    List<AnggotaKelompok> members,
+  ) {
+    final map = <String, MemberProgressReport>{};
+    for (final m in members) {
+      map[m.nama] = MemberProgressReport(
+        nama: m.nama,
+        peran: m.peran,
+        total: 0,
+        selesai: 0,
+        berbukti: 0,
+      );
+    }
+
+    for (final task in tasks) {
+      final existing = map[task.penanggungJawab];
+      final role = existing?.peran ?? 'Anggota';
+      map[task.penanggungJawab] = MemberProgressReport(
+        nama: task.penanggungJawab,
+        peran: role,
+        total: (existing?.total ?? 0) + 1,
+        selesai: (existing?.selesai ?? 0) + (task.selesai ? 1 : 0),
+        berbukti: (existing?.berbukti ?? 0) + (task.adaBukti ? 1 : 0),
+      );
+    }
+
+    return map.values.toList();
+  }
+
+  // --- CRUD Tugas & Notifikasi Otomatis (D, E, G, H) ---
 
   void addTask({
     required String judul,
@@ -160,37 +695,256 @@ class NotesController extends GetxController {
     required String penanggungJawab,
     required String prioritas,
     required String tenggat,
+    DateTime? dueDate,
+    TaskStatus status = TaskStatus.todo,
+    String? buktiFotoBase64,
+    String? buktiCatatan,
   }) {
+    final hasProof =
+        buktiFotoBase64 != null && buktiFotoBase64.trim().isNotEmpty;
+    final dueIso = dueDate != null
+        ? DateTime(dueDate.year, dueDate.month, dueDate.day)
+            .toIso8601String()
+            .split('T')
+            .first
+        : null;
+    final displayDue = tenggat.trim().isNotEmpty
+        ? tenggat.trim()
+        : (dueDate != null ? formatShortDate(dueDate) : 'Minggu Ini');
+
     final item = GroupTaskItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       judul: judul.trim(),
       deskripsi: deskripsi.trim(),
       penanggungJawab: penanggungJawab,
       prioritas: prioritas,
-      tenggat: tenggat.trim().isEmpty ? 'Minggu Ini' : tenggat.trim(),
+      tenggat: displayDue,
+      dueDateIso: dueIso,
+      status: status,
+      buktiFotoBase64: hasProof ? buktiFotoBase64 : null,
+      buktiCatatan: hasProof && (buktiCatatan?.trim().isNotEmpty ?? false)
+          ? buktiCatatan!.trim()
+          : null,
+      buktiWaktu: hasProof ? _formatNow() : null,
     );
     tasks.insert(0, item);
-    _persistTasks();
+    _pushNotification(
+      title: 'Tugas Baru Ditambahkan',
+      message: '"${item.judul}" ditugaskan ke ${item.penanggungJawab}.',
+      type: AppNotificationType.newTask,
+      taskId: item.id,
+    );
+    _commitActiveGroupState();
+  }
+
+  void editTask(
+    String id, {
+    required String judul,
+    required String deskripsi,
+    required String penanggungJawab,
+    required String prioritas,
+    required String tenggat,
+    DateTime? dueDate,
+    TaskStatus? status,
+  }) {
+    final index = tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final current = tasks[index];
+    final dueIso = dueDate != null
+        ? DateTime(dueDate.year, dueDate.month, dueDate.day)
+            .toIso8601String()
+            .split('T')
+            .first
+        : current.dueDateIso;
+
+    tasks[index] = current.copyWith(
+      judul: judul.trim(),
+      deskripsi: deskripsi.trim(),
+      penanggungJawab: penanggungJawab,
+      prioritas: prioritas,
+      tenggat: tenggat.trim().isEmpty ? current.tenggat : tenggat.trim(),
+      dueDateIso: dueIso,
+      status: status ?? current.status,
+    );
+    _commitActiveGroupState();
+  }
+
+  void updateTaskStatus(String id, TaskStatus newStatus) {
+    final index = tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final current = tasks[index];
+    if (current.status == newStatus) return;
+    tasks[index] = current.copyWith(status: newStatus);
+    _pushNotification(
+      title: 'Status Tugas Diperbarui',
+      message: '"${current.judul}" pindah ke ${newStatus.label}.',
+      type: AppNotificationType.statusChange,
+      taskId: current.id,
+    );
+    _commitActiveGroupState();
   }
 
   void toggleTaskStatus(String id) {
     final index = tasks.indexWhere((t) => t.id == id);
     if (index == -1) return;
     final current = tasks[index];
-    tasks[index] = current.copyWith(selesai: !current.selesai);
-    _persistTasks();
+    final nextStatus =
+        current.selesai ? TaskStatus.todo : TaskStatus.done;
+    updateTaskStatus(id, nextStatus);
+  }
+
+  void attachProof(
+    String id, {
+    required String base64Image,
+    String? catatan,
+  }) {
+    final index = tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final current = tasks[index];
+    final cleanNote = catatan?.trim();
+    tasks[index] = current.copyWith(
+      buktiFotoBase64: base64Image,
+      buktiCatatan: (cleanNote != null && cleanNote.isNotEmpty)
+          ? cleanNote
+          : 'Foto bukti pengerjaan',
+      buktiWaktu: _formatNow(),
+    );
+    _commitActiveGroupState();
+  }
+
+  void removeProof(String id) {
+    final index = tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    tasks[index] = tasks[index].copyWith(clearProof: true);
+    _commitActiveGroupState();
   }
 
   void deleteTask(String id) {
     tasks.removeWhere((t) => t.id == id);
-    _persistTasks();
+    _commitActiveGroupState();
   }
 
-  void _persistTasks() {
-    prefs.write(
-      AppConstants.prefTasksKey,
-      tasks.map((e) => e.toJson()).toList(),
+  // --- Notifikasi (G) ---
+
+  int get unreadNotificationCount =>
+      notifications.where((n) => !n.isRead).length;
+
+  void _pushNotification({
+    required String title,
+    required String message,
+    required AppNotificationType type,
+    String? taskId,
+  }) {
+    notifications.insert(
+      0,
+      AppNotificationItem(
+        id: 'n_${DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        message: message,
+        type: type,
+        createdAtIso: DateTime.now().toIso8601String(),
+        taskId: taskId,
+      ),
     );
+    if (notifications.length > 30) {
+      notifications.removeRange(30, notifications.length);
+    }
+  }
+
+  void markNotificationRead(String id) {
+    final idx = notifications.indexWhere((n) => n.id == id);
+    if (idx == -1) return;
+    notifications[idx] = notifications[idx].copyWith(isRead: true);
+    _commitActiveGroupState();
+  }
+
+  void markAllNotificationsRead() {
+    notifications.assignAll(
+      notifications.map((n) => n.copyWith(isRead: true)).toList(),
+    );
+    _commitActiveGroupState();
+  }
+
+  void refreshDeadlineReminders() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final urgent = tasks.where((t) {
+      if (t.selesai || t.dueDate == null) return false;
+      final diff = t.dueDate!.difference(today).inDays;
+      return diff <= 2;
+    }).toList();
+
+    if (urgent.isNotEmpty) {
+      _pushNotification(
+        title: 'Pengingat Deadline (${urgent.length} tugas)',
+        message: urgent
+            .take(3)
+            .map((t) => '${t.judul} (${t.tenggat})')
+            .join(', '),
+        type: AppNotificationType.deadline,
+        taskId: urgent.first.id,
+      );
+    } else if (pendingCount > 0) {
+      _pushNotification(
+        title: 'Pengingat Tugas Belum Selesai',
+        message: 'Terdapat $pendingCount tugas kelompok yang masih perlu diselesaikan.',
+        type: AppNotificationType.reminder,
+      );
+    }
+    _commitActiveGroupState();
+  }
+
+  // --- Kalender & Hari Libur REST API (F) ---
+
+  Future<void> loadHolidays(int year) async {
+    isLoadingHolidays.value = true;
+    try {
+      final result = await holidayService.fetchHolidays(year);
+      holidays.assignAll(result.holidays);
+      holidayFromApi.value = result.fromApi;
+      holidaySourceLabel.value = result.sourceName;
+    } finally {
+      isLoadingHolidays.value = false;
+    }
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  List<GroupTaskItem> tasksForDate(DateTime date) {
+    return tasks
+        .where((t) => t.dueDate != null && _sameDay(t.dueDate!, date))
+        .toList();
+  }
+
+  List<HolidayItem> holidaysForDate(DateTime date) {
+    return holidays.where((h) => _sameDay(h.date, date)).toList();
+  }
+
+  static String formatShortDate(DateTime dt) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  String _formatNow() {
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')}/'
+        '${now.month.toString().padLeft(2, '0')}/${now.year} '
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
   }
 
   /// Demonstrasi Poin 04 & 05: membaca token dari FlutterSecureStorage dan
@@ -224,4 +978,3 @@ class NotesController extends GetxController {
     }
   }
 }
-
