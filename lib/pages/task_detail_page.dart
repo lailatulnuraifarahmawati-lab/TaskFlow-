@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
@@ -24,6 +26,124 @@ class TaskDetailPage extends StatefulWidget {
 class _TaskDetailPageState extends State<TaskDetailPage> {
   final _noteCtrl = TextEditingController();
   bool _isProcessing = false;
+
+  Future<String> _getAddressFromCoordinates(
+    double latitude,
+    double longitude,
+  ) async {
+    final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+      'format': 'jsonv2',
+      'lat': latitude.toString(),
+      'lon': longitude.toString(),
+      'addressdetails': '1',
+      'accept-language': 'id',
+      'zoom': '18',
+    });
+
+    final response = await http
+        .get(uri, headers: {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 15));
+
+    if (response.statusCode != 200) {
+      throw Exception('Layanan alamat gagal. Kode: ${response.statusCode}');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final alamat = data['display_name']?.toString();
+
+    if (alamat == null || alamat.isEmpty) {
+      return 'Alamat tidak ditemukan';
+    }
+
+    return alamat;
+  }
+
+  Future<void> _captureLocation(
+    NotesController notes,
+    GroupTaskItem task,
+  ) async {
+    setState(() => _isProcessing = true);
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        Get.snackbar(
+          'GPS Tidak Aktif',
+          'Aktifkan layanan lokasi pada perangkat atau browser.',
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(12),
+        );
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.unableToDetermine) {
+        Get.snackbar(
+          'Izin Ditolak',
+          'Aplikasi membutuhkan izin lokasi untuk mengambil GPS.',
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(12),
+        );
+        return;
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        Get.snackbar(
+          'Izin Lokasi Ditolak',
+          'Izin lokasi diblokir. Ubah izin lokasi melalui pengaturan browser atau perangkat.',
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(12),
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+
+      String alamat;
+      try {
+        alamat = await _getAddressFromCoordinates(
+          position.latitude,
+          position.longitude,
+        );
+      } catch (e) {
+        alamat = 'Alamat tidak dapat diperoleh. Koordinat tetap tersimpan.';
+      }
+
+      notes.attachProofLocation(
+        task.id,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        alamat: alamat,
+      );
+
+      Get.snackbar(
+        'Lokasi Tersimpan',
+        'Koordinat dan alamat berhasil dilampirkan pada tugas.',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(12),
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Gagal Mengambil Lokasi',
+        'Terjadi kesalahan: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(12),
+        duration: const Duration(seconds: 5),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -102,9 +222,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             InteractiveViewer(
               minScale: 0.8,
               maxScale: 4.0,
-              child: Center(
-                child: Image.memory(bytes, fit: BoxFit.contain),
-              ),
+              child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
             ),
             Positioned(
               top: 8,
@@ -137,12 +255,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             }
             return IconButton(
               tooltip: 'Edit Tugas',
-              onPressed: () => showTaskFormDialog(
-                context,
-                auth,
-                notes,
-                existingTask: task,
-              ),
+              onPressed: () =>
+                  showTaskFormDialog(context, auth, notes, existingTask: task),
               icon: const Icon(Icons.edit_outlined),
             );
           }),
@@ -178,9 +292,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                         Expanded(
                           child: Text(
                             task.judul,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -253,9 +365,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                         Expanded(
                           child: Text(
                             'Bukti Pengerjaan Tugas',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -276,10 +386,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                               ),
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: Image.memory(
-                              proofBytes,
-                              fit: BoxFit.cover,
-                            ),
+                            child: Image.memory(proofBytes, fit: BoxFit.cover),
                           ),
                         ),
                       ),
@@ -293,9 +400,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                       if (task.buktiWaktu != null)
                         Text(
                           'Diunggah: ${task.buktiWaktu} · Ketuk foto untuk perbesar',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       const SizedBox(height: 12),
                     ] else ...[
@@ -306,8 +412,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                           vertical: 22,
                         ),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.6),
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.6,
+                          ),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
@@ -362,7 +469,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                               task,
                               preferCamera: true,
                             ),
-                            icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                            icon: const Icon(
+                              Icons.camera_alt_rounded,
+                              size: 18,
+                            ),
                             label: const Text('Ambil Foto Kamera'),
                           ),
                           OutlinedButton.icon(
@@ -396,6 +506,82 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                             ),
                         ],
                       ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_rounded,
+                          color: colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Lokasi Pengerjaan',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (task.adaLokasi) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Alamat Lokasi',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(task.buktiAlamat ?? 'Alamat tidak tersedia'),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Latitude: ${task.buktiLatitude}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            Text(
+                              'Longitude: ${task.buktiLongitude}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else
+                      const Text(
+                        'Belum ada lokasi pengerjaan yang dilampirkan.',
+                      ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => _captureLocation(notes, task),
+                        icon: const Icon(Icons.my_location_rounded),
+                        label: Text(
+                          task.adaLokasi
+                              ? 'Perbarui Lokasi'
+                              : 'Ambil Lokasi Sekarang',
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

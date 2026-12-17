@@ -23,7 +23,7 @@ Future<void> main() async {
 class MyApp extends StatelessWidget {
   final String initialRoute;
 
-  const MyApp({super.key, this.initialRoute = '/login'});
+  const MyApp({super.key, this.initialRoute = '/splash'});
 
   @override
   Widget build(BuildContext context) {

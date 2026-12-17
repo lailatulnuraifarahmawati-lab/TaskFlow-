@@ -134,6 +134,19 @@ void main() {
     },
   );
 
+  test('checkSession memulihkan sesi dari token tersimpan tanpa email', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      AppConstants.secureTokenKey: 'saved-token',
+    });
+    final controller = AuthController();
+
+    await controller.checkSession(autoNavigate: false);
+
+    expect(controller.isLoggedIn.value, isTrue);
+    expect(controller.token.value, 'saved-token');
+    expect(controller.userEmail.value, isEmpty);
+  });
+
   testWidgets(
     'RegisterPage menolak password lemah, menerima kombinasi kuat, dan navigasi ke MateriDetailPage',
     (WidgetTester tester) async {
