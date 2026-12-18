@@ -4,8 +4,7 @@ import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
 
-/// Route Middleware (Pertemuan 11 - Poin 07)
-/// Melindungi halaman /catatan agar tidak dapat diakses sebelum pengguna login.
+/// Route Middleware untuk melindungi halaman workspace agar hanya dapat diakses setelah login.
 class AuthMiddleware extends GetMiddleware {
   final storage = const FlutterSecureStorage();
 

@@ -1,9 +1,10 @@
 import '../config/app_constants.dart';
 
-/// Status pengerjaan tugas pada Kanban Board dan Manajemen Tugas.
+/// Status pengerjaan tugas pada Kanban Board (4 kolom) dan Manajemen Tugas.
 enum TaskStatus {
   todo,
   inProgress,
+  review,
   done;
 
   String get label {
@@ -12,6 +13,8 @@ enum TaskStatus {
         return 'To Do';
       case TaskStatus.inProgress:
         return 'In Progress';
+      case TaskStatus.review:
+        return 'Review';
       case TaskStatus.done:
         return 'Done';
     }
@@ -25,12 +28,50 @@ enum TaskStatus {
       case 'inProgress':
       case 'In Progress':
         return TaskStatus.inProgress;
+      case 'review':
+      case 'Review':
+        return TaskStatus.review;
       case 'done':
       case 'Done':
         return TaskStatus.done;
       default:
         return (fallbackSelesai ?? false) ? TaskStatus.done : TaskStatus.todo;
     }
+  }
+}
+
+/// Sub-item checklist di dalam tugas.
+class TaskChecklistItem {
+  final String id;
+  final String title;
+  final bool isDone;
+
+  const TaskChecklistItem({
+    required this.id,
+    required this.title,
+    this.isDone = false,
+  });
+
+  TaskChecklistItem copyWith({String? title, bool? isDone}) {
+    return TaskChecklistItem(
+      id: id,
+      title: title ?? this.title,
+      isDone: isDone ?? this.isDone,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'isDone': isDone,
+      };
+
+  factory TaskChecklistItem.fromJson(Map<String, dynamic> json) {
+    return TaskChecklistItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      isDone: json['isDone'] == true,
+    );
   }
 }
 
@@ -74,12 +115,18 @@ class UserProfile {
   final String email;
   final String roleTitle;
   final String bio;
+  final String avatarId;
+  final int dailyGoal;
+  final bool remindersEnabled;
 
   const UserProfile({
     required this.fullName,
     required this.email,
-    this.roleTitle = 'Mahasiswa Sistem Informasi',
-    this.bio = 'Mengelola tugas kelompok di TaskFlow.',
+    this.roleTitle = 'Anggota Tim',
+    this.bio = 'Mengelola tugas kelompok di TUDOO.',
+    this.avatarId = 'flo',
+    this.dailyGoal = 3,
+    this.remindersEnabled = true,
   });
 
   UserProfile copyWith({
@@ -87,12 +134,18 @@ class UserProfile {
     String? email,
     String? roleTitle,
     String? bio,
+    String? avatarId,
+    int? dailyGoal,
+    bool? remindersEnabled,
   }) {
     return UserProfile(
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
       roleTitle: roleTitle ?? this.roleTitle,
       bio: bio ?? this.bio,
+      avatarId: avatarId ?? this.avatarId,
+      dailyGoal: dailyGoal ?? this.dailyGoal,
+      remindersEnabled: remindersEnabled ?? this.remindersEnabled,
     );
   }
 
@@ -101,14 +154,111 @@ class UserProfile {
         'email': email,
         'roleTitle': roleTitle,
         'bio': bio,
+        'avatarId': avatarId,
+        'dailyGoal': dailyGoal,
+        'remindersEnabled': remindersEnabled,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
-      fullName: json['fullName']?.toString() ?? 'Pengguna TaskFlow',
+      fullName: json['fullName']?.toString() ?? 'Pengguna TUDOO',
       email: json['email']?.toString() ?? '',
-      roleTitle: json['roleTitle']?.toString() ?? 'Mahasiswa Sistem Informasi',
-      bio: json['bio']?.toString() ?? 'Mengelola tugas kelompok di TaskFlow.',
+      roleTitle: json['roleTitle']?.toString() ?? 'Anggota Tim',
+      bio: json['bio']?.toString() ?? 'Mengelola tugas kelompok di TUDOO.',
+      avatarId: json['avatarId']?.toString() ?? 'flo',
+      dailyGoal: (json['dailyGoal'] is int)
+          ? json['dailyGoal'] as int
+          : int.tryParse(json['dailyGoal']?.toString() ?? '') ?? 3,
+      remindersEnabled: json['remindersEnabled'] != false,
+    );
+  }
+}
+
+/// Misi harian gamifikasi TUDOO.
+class DailyMission {
+  final String id;
+  final String title;
+  final String description;
+  final int xpReward;
+  final int progress;
+  final int target;
+  final bool isClaimed;
+
+  const DailyMission({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.xpReward,
+    required this.progress,
+    required this.target,
+    this.isClaimed = false,
+  });
+
+  bool get isCompleted => progress >= target;
+
+  double get ratio => target <= 0 ? 1.0 : (progress / target).clamp(0.0, 1.0);
+
+  DailyMission copyWith({int? progress, bool? isClaimed}) {
+    return DailyMission(
+      id: id,
+      title: title,
+      description: description,
+      xpReward: xpReward,
+      progress: progress ?? this.progress,
+      target: target,
+      isClaimed: isClaimed ?? this.isClaimed,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'xpReward': xpReward,
+        'progress': progress,
+        'target': target,
+        'isClaimed': isClaimed,
+      };
+
+  factory DailyMission.fromJson(Map<String, dynamic> json) {
+    return DailyMission(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      xpReward: (json['xpReward'] as num?)?.toInt() ?? 20,
+      progress: (json['progress'] as num?)?.toInt() ?? 0,
+      target: (json['target'] as num?)?.toInt() ?? 1,
+      isClaimed: json['isClaimed'] == true,
+    );
+  }
+}
+
+/// Lencana pencapaian (Achievement) pada layar Rewards.
+class AchievementBadge {
+  final String id;
+  final String title;
+  final String description;
+  final String iconKey;
+  final int xpReward;
+  final bool unlocked;
+
+  const AchievementBadge({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.iconKey,
+    required this.xpReward,
+    this.unlocked = false,
+  });
+
+  AchievementBadge copyWith({bool? unlocked}) {
+    return AchievementBadge(
+      id: id,
+      title: title,
+      description: description,
+      iconKey: iconKey,
+      xpReward: xpReward,
+      unlocked: unlocked ?? this.unlocked,
     );
   }
 }
@@ -262,9 +412,9 @@ class HolidayItem {
   });
 }
 
-/// Model kelompok kerja TaskFlow (memisahkan tugas, anggota, dan notifikasi antar kelompok).
+/// Model kelompok kerja TUDOO (memisahkan tugas, anggota, dan notifikasi antar kelompok).
 class TaskGroup {
-  final String id; // Group ID otomatis, mis. TF-1101
+  final String id;
   final String nama;
   final String deskripsi;
   final String inviteCode;
@@ -282,7 +432,7 @@ class TaskGroup {
     required this.notifications,
   });
 
-  String get inviteLink => 'https://taskflow.app/join/$inviteCode';
+  String get inviteLink => 'https://tudoo.app/join/$inviteCode';
 
   TaskGroup copyWith({
     String? nama,
@@ -314,10 +464,10 @@ class TaskGroup {
 
   factory TaskGroup.fromJson(Map<String, dynamic> json) {
     return TaskGroup(
-      id: json['id']?.toString() ?? 'TF-0000',
+      id: json['id']?.toString() ?? 'TD-0000',
       nama: json['nama']?.toString() ?? 'Kelompok Tugas',
       deskripsi: json['deskripsi']?.toString() ?? '',
-      inviteCode: json['inviteCode']?.toString() ?? 'INV-TASKFLOW',
+      inviteCode: json['inviteCode']?.toString() ?? 'INV-TUDOO',
       members: (json['members'] as List<dynamic>? ?? [])
           .whereType<Map>()
           .map((e) => GroupMember.fromJson(Map<String, dynamic>.from(e)))

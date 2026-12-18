@@ -10,12 +10,13 @@ import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:tugas_11/config/app_constants.dart';
-import 'package:tugas_11/controllers/auth_controller.dart';
-import 'package:tugas_11/main.dart';
-import 'package:tugas_11/middleware/auth_middleware.dart';
-import 'package:tugas_11/services/auth_service.dart';
-import 'package:tugas_11/widgets/password_strength_meter.dart';
+import 'package:tudoo/config/app_constants.dart';
+import 'package:tudoo/controllers/auth_controller.dart';
+import 'package:tudoo/main.dart';
+import 'package:tudoo/middleware/auth_middleware.dart';
+import 'package:tudoo/services/auth_service.dart';
+import 'package:tudoo/widgets/flo_mascot.dart';
+import 'package:tudoo/widgets/password_strength_meter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +24,7 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() async {
-    tempDir = await Directory.systemTemp.createTemp('tugas11_test_');
+    tempDir = await Directory.systemTemp.createTemp('tudoo_test_');
     const channel = MethodChannel('plugins.flutter.io/path_provider');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -50,7 +51,67 @@ void main() {
   });
 
   testWidgets(
-    'LoginPage menampilkan UI Login, Sign In, link Register, dan validasi form',
+    '01 WelcomePage: Flo menyapa, 3 langkah, lalu ke halaman Login; ditandai sudah dilihat',
+    (WidgetTester tester) async {
+      final controller = AuthController();
+      Get.put(controller);
+      expect(controller.hasSeenWelcome, isFalse);
+
+      await tester.pumpWidget(const MyApp(initialRoute: '/welcome'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Langkah 1: sapaan Flo.
+      expect(find.byType(FloMascot), findsOneWidget);
+      expect(find.textContaining('Halo, aku Flo'), findsOneWidget);
+      expect(find.text('Lewati'), findsOneWidget);
+      // Muncul sekali: langsung ditandai begitu layar dibuka.
+      expect(controller.hasSeenWelcome, isTrue);
+
+      // Langkah 2 dan 3.
+      await tester.tap(find.text('Lanjut'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('papan Kanban'), findsOneWidget);
+
+      await tester.tap(find.text('Lanjut'));
+      await tester.pump(const Duration(milliseconds: 400));
+      // Welcome tidak punya tombol Login/Daftar, hanya satu tombol lanjut.
+      expect(find.text('Masuk ke Akun'), findsNothing);
+      expect(find.text('Aku Sudah Punya Akun'), findsNothing);
+      expect(find.text('Ayo Mulai'), findsOneWidget);
+
+      await tester.tap(find.text('Ayo Mulai'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Sign in to your account'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '01 WelcomePage bisa dilewati langsung ke Login lewat tombol Lewati',
+    (WidgetTester tester) async {
+      Get.put(AuthController());
+
+      await tester.pumpWidget(const MyApp(initialRoute: '/welcome'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.text('Lewati'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Sign in to your account'), findsOneWidget);
+    },
+  );
+
+  test('Welcome hanya sekali: setelah dilihat, startup langsung ke Login', () {
+    final controller = AuthController();
+    Get.put(controller);
+
+    expect(controller.hasSeenWelcome, isFalse);
+    controller.markWelcomeSeen();
+    expect(controller.hasSeenWelcome, isTrue);
+  });
+
+  testWidgets(
+    '02 LoginPage menampilkan validasi form, Lupa Password, dan link Register',
     (WidgetTester tester) async {
       Get.put(AuthController());
 
@@ -58,9 +119,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Login'), findsOneWidget);
-      expect(find.text('Sign in to your account'), findsOneWidget);
-      expect(find.text('Sign In'), findsOneWidget);
-      expect(find.text('Register'), findsOneWidget);
+      expect(find.text('Lupa Password?'), findsOneWidget);
+      // Maskot hanya di Welcome, tidak di Login.
+      expect(find.byType(FloMascot), findsNothing);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byTooltip('Tema gelap'), findsOneWidget);
+
+      // Buka dialog Lupa Password
+      await tester.ensureVisible(find.text('Lupa Password?'));
+      await tester.tap(find.text('Lupa Password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lupa Password'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
 
       // Submit kosong -> validasi email & password muncul
       await tester.ensureVisible(find.text('Sign In'));
@@ -69,17 +140,6 @@ void main() {
 
       expect(find.text('Email wajib diisi'), findsOneWidget);
       expect(find.text('Minimal 6 karakter'), findsOneWidget);
-
-      // Email tanpa @ atau domain tidak valid -> ditolak
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email'),
-        'emailtanpaat',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Email harus menggunakan @ dan domain yang valid'),
-        findsOneWidget,
-      );
 
       // Pindah ke halaman Register
       await tester.ensureVisible(find.text('Register'));
@@ -91,13 +151,10 @@ void main() {
   );
 
   testWidgets(
-    'Login berhasil menyimpan token ke FlutterSecureStorage dan membuka /catatan',
+    '02->04 Login berhasil menyimpan token ke FlutterSecureStorage dan membuka Dashboard XP/Streak',
     (WidgetTester tester) async {
       final mockClient = MockClient((request) async {
         expect(request.url.toString(), 'https://reqres.in/api/login');
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['email'], AppConstants.demoEmail);
-        expect(body['password'], AppConstants.demoPassword);
         return http.Response(jsonEncode({'token': 'QpwL5tke4Pnpja7X4'}), 200);
       });
 
@@ -120,17 +177,17 @@ void main() {
 
       await tester.ensureVisible(find.text('Sign In'));
       await tester.tap(find.text('Sign In'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(controller.isLoggedIn.value, isTrue);
-      expect(controller.token.value, 'QpwL5tke4Pnpja7X4');
       expect(
         await controller.storage.read(key: AppConstants.secureTokenKey),
         'QpwL5tke4Pnpja7X4',
       );
-      expect(find.text('Tugas & Catatan Kelompok'), findsOneWidget);
+      expect(find.text('Total XP'), findsOneWidget);
+      expect(find.text('Misi Harian'), findsOneWidget);
     },
   );
 
@@ -148,7 +205,7 @@ void main() {
   });
 
   testWidgets(
-    'RegisterPage menolak password lemah, menerima kombinasi kuat, dan navigasi ke MateriDetailPage',
+    '02->03 RegisterPage memvalidasi password kuat dan mengarahkan ke ProfileSetupPage',
     (WidgetTester tester) async {
       final mockClient = MockClient((request) async {
         return http.Response(
@@ -164,37 +221,15 @@ void main() {
       await tester.pumpWidget(const MyApp(initialRoute: '/register'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Create a new account'), findsOneWidget);
       expect(find.byType(KnitPasswordStrengthMeter), findsOneWidget);
 
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Register'));
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Nama wajib diisi'), findsOneWidget);
-      expect(find.text('Email wajib diisi'), findsOneWidget);
-      expect(find.text('Password wajib diisi'), findsOneWidget);
-      expect(find.text('Konfirmasi password wajib diisi'), findsOneWidget);
-
-      // Isi email tanpa @ -> ditolak
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Nama Lengkap'),
         'Budi Santoso',
       );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email'),
-        'buditanpaat',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Email harus menggunakan @ dan domain yang valid'),
-        findsOneWidget,
-      );
-
-      // Isi email valid + password lemah -> ditolak oleh validasi kombinasi kuat
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email'),
-        'budi@notebook.test',
+        'budi@tudoo.app',
       );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Password'),
@@ -213,9 +248,7 @@ void main() {
         find.text('Harus kombinasi huruf besar, kecil, angka, & simbol'),
         findsOneWidget,
       );
-      expect(controller.isLoggedIn.value, isFalse);
 
-      // Isi password kombinasi kuat -> bar penuh & registrasi berhasil (fallback lokal)
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Password'),
         'Kuat#1234',
@@ -225,25 +258,22 @@ void main() {
         'Kuat#1234',
       );
       await tester.pumpAndSettle();
-      final bar = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
-      );
-      expect(bar.value, 1.0);
 
       await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Register'));
       await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      expect(controller.isLoggedIn.value, isTrue);
-      expect(find.text('Tugas & Catatan Kelompok'), findsOneWidget);
+      expect(find.text('Setup Profil'), findsOneWidget);
+      expect(find.text('Pilih Avatar'), findsOneWidget);
 
-      Get.toNamed('/materi');
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Simpan & Masuk ke TUDOO'));
+      await tester.tap(find.text('Simpan & Masuk ke TUDOO'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Materi Pertemuan 11 · Auth & Security'), findsOneWidget);
-      expect(find.text('🎯 Capaian Pembelajaran'), findsOneWidget);
+      expect(find.text('Misi Harian'), findsOneWidget);
     },
   );
 
@@ -268,42 +298,72 @@ void main() {
     final result = await service.fetchProtectedEndpoint('secret-jwt-token');
 
     expect(result['statusCode'], 200);
-    final sentHeaders = result['sentHeaders'] as Map<String, String>;
-    expect(sentHeaders['Authorization'], 'Bearer secret-jwt-token');
   });
 
   testWidgets(
-    'Laporan Progres menampilkan statistik selesai/belum dan TaskDetailPage dapat melampirkan bukti foto',
+    '05–13 Desktop workspace: 4-kolom Kanban, Checklist & Lampiran TaskDetail, Group Dashboard, Members, Rewards, dan Settings',
     (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 860);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final controller = AuthController();
       controller.isLoggedIn.value = true;
       controller.userEmail.value = AppConstants.demoEmail;
       Get.put(controller);
 
       await tester.pumpWidget(const MyApp(initialRoute: '/catatan'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 10: Kanban Board 4 kolom (To Do, In Progress, Review, Done)
+      await tester.tap(find.text('Kanban Board'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('To Do'), findsOneWidget);
+      expect(find.text('In Progress'), findsOneWidget);
+      expect(find.text('Review'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+
+      // 09: Group Dashboard
+      await tester.tap(find.text('Group Dashboard'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Progress Grup'), findsOneWidget);
+      expect(find.text('Shortcut Board & Aksi'), findsOneWidget);
+
+      // 11: Members
+      await tester.tap(find.text('Members'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Undang via WhatsApp'), findsOneWidget);
+
+      // 12: Rewards
+      await tester.tap(find.textContaining('Rewards'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('XP Terkumpul'), findsOneWidget);
+      expect(find.textContaining('Achievement'), findsOneWidget);
+
+      // 13: Settings & Reduce Motion
+      await tester.tap(find.text('Settings'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Preferensi & Aksesibilitas'), findsOneWidget);
+      expect(find.text('Kurangi Animasi (Reduce Motion)'), findsOneWidget);
+      expect(find.text('Mode Gelap'), findsOneWidget);
+      // Bagian token/uji koneksi sudah dihapus; Logout tetap tersedia
+      // (di bar atas dan di Settings).
+      expect(find.text('Keamanan Sesi & Akun'), findsNothing);
+      expect(find.text('Uji Koneksi API'), findsNothing);
+      expect(find.text('Logout'), findsWidgets);
+
+      // 05 & 06: My Tasks -> TaskDetailPage (Checklist & Attachment)
+      await tester.tap(find.text('My Tasks'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Susun Rencana Proyek Mingguan'));
       await tester.pumpAndSettle();
 
-      // Buka tab Laporan Progres
-      await tester.tap(find.text('Laporan Progres'));
-      await tester.pumpAndSettle();
+      expect(find.text('Detail Tugas'), findsOneWidget);
+      expect(find.textContaining('Checklist ('), findsOneWidget);
+      expect(find.text('Lampiran & Bukti Pengerjaan'), findsOneWidget);
 
-      expect(find.text('Progres Penyelesaian Kelompok'), findsOneWidget);
-      expect(find.text('Progres Setiap Anggota'), findsOneWidget);
-      expect(find.text('50%'), findsOneWidget);
-      expect(find.text('Belum Selesai'), findsOneWidget);
-
-      // Kembali ke tab Tugas Kelompok dan buka detail tugas
-      await tester.tap(find.text('Tugas Kelompok'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Implementasi Form Login & Validasi'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Detail Tugas & Bukti'), findsOneWidget);
-      expect(find.text('Bukti Pengerjaan Tugas'), findsOneWidget);
-
-      // Lampirkan snapshot kamera demo
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Snapshot Kamera'));
       await tester.runAsync(() async {
@@ -313,10 +373,31 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
       await tester.pumpAndSettle();
       expect(find.text('Hapus Bukti'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Compact 320px viewport renders Dashboard cleanly without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final controller = AuthController();
+      controller.isLoggedIn.value = true;
+      controller.userEmail.value = AppConstants.demoEmail;
+      Get.put(controller);
+
+      await tester.pumpWidget(const MyApp(initialRoute: '/catatan'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Misi Harian'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

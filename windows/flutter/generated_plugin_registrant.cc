@@ -6,14 +6,23 @@
 
 #include "generated_plugin_registrant.h"
 
+<<<<<<< HEAD
 #include <file_selector_windows/file_selector_windows.h>
+=======
+#include <audioplayers_windows/audioplayers_windows_plugin.h>
+>>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
 #include <flutter_secure_storage_windows/flutter_secure_storage_windows_plugin.h>
 #include <geolocator_windows/geolocator_windows.h>
 #include <permission_handler_windows/permission_handler_windows_plugin.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
+<<<<<<< HEAD
   FileSelectorWindowsRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("FileSelectorWindows"));
+=======
+  AudioplayersWindowsPluginRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("AudioplayersWindowsPlugin"));
+>>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
   FlutterSecureStorageWindowsPluginRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("FlutterSecureStorageWindowsPlugin"));
   GeolocatorWindowsRegisterWithRegistrar(

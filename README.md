@@ -1,5 +1,5 @@
 **PROPOSAL PROYEK AKHIR
-TASKFLOW — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
+TUDOO — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
 
 **Anggota Kelompok :**
 1.	Lailatul Nur Aifa Rahmawati (4124007)
@@ -10,7 +10,7 @@ TASKFLOW — APLIKASI MANAJEMEN TUGAS KELOMPOK BERBASIS MOBILE**
 **1. Latar Belakang**
 	
 	Dalam kegiatan perkuliahan, mahasiswa sering mendapatkan tugas kelompok yang membutuhkan pembagian pekerjaan, koordinasi antaranggota, serta pengaturan tenggat waktu. Pengelolaan tugas yang hanya mengandalkan pesan grup dapat menyebabkan informasi tidak teratur, pembagian tanggung jawab kurang jelas, dan keterlambatan penyelesaian pekerjaan.
-	Berdasarkan permasalahan tersebut, kami mengusulkan aplikasi TaskFlow, yaitu aplikasi mobile untuk membantu mahasiswa mengelola tugas kelompok secara terstruktur. TaskFlow dirancang agar dapat digunakan oleh banyak kelompok mahasiswa dalam satu aplikasi. Setiap pengguna dapat membuat akun pribadi, membuat kelompok sendiri, atau bergabung dengan kelompok lain melalui kode maupun link undangan. Setiap kelompok memiliki ruang kerja dan data tugas masing-masing sehingga tidak tercampur dengan kelompok lainnya.
+	Berdasarkan permasalahan tersebut, kami mengusulkan aplikasi TUDOO, yaitu aplikasi mobile untuk membantu mahasiswa mengelola tugas kelompok secara terstruktur. TUDOO dirancang agar dapat digunakan oleh banyak kelompok mahasiswa dalam satu aplikasi. Setiap pengguna dapat membuat akun pribadi, membuat kelompok sendiri, atau bergabung dengan kelompok lain melalui kode maupun link undangan. Setiap kelompok memiliki ruang kerja dan data tugas masing-masing sehingga tidak tercampur dengan kelompok lainnya.
   
 **2. Tujuan**
 
@@ -123,7 +123,7 @@ I. Laporan Progres
 
 
 **4. Sistem Kerja dan Sinkronisasi Kelompok**
-	TaskFlow menggunakan sistem akun pribadi dan Group ID untuk membedakan setiap kelompok.
+	TUDOO menggunakan sistem akun pribadi dan Group ID untuk membedakan setiap kelompok.
 Alur penggunaannya:
 1.	Pengguna melakukan registrasi dan login.
 2.	Pengguna dapat membuat kelompok baru atau bergabung dengan kelompok yang sudah ada.
@@ -194,9 +194,9 @@ Local Notifications	Pengingat deadline
   
 **7. Hasil yang Diharapkan**
 
-	Aplikasi TaskFlow diharapkan dapat menjadi solusi pengelolaan tugas kelompok mahasiswa yang mudah digunakan, terstruktur, dan terintegrasi. Aplikasi ini tidak hanya digunakan oleh satu kelompok, tetapi dapat digunakan oleh berbagai kelompok mahasiswa dalam satu sistem. Setiap kelompok dapat membuat ruang kerja sendiri, mengundang anggota melalui link, membagikan tugas, dan memantau progres secara realtime.
+	Aplikasi TUDOO diharapkan dapat menjadi solusi pengelolaan tugas kelompok mahasiswa yang mudah digunakan, terstruktur, dan terintegrasi. Aplikasi ini tidak hanya digunakan oleh satu kelompok, tetapi dapat digunakan oleh berbagai kelompok mahasiswa dalam satu sistem. Setiap kelompok dapat membuat ruang kerja sendiri, mengundang anggota melalui link, membagikan tugas, dan memantau progres secara realtime.
   
 **8. Penutup**
 
-	Demikian proposal proyek akhir TaskFlow ini disusun sebagai rancangan pengembangan aplikasi Mobile Programming. Kami berharap aplikasi ini dapat memenuhi kompetensi praktikum serta memberikan manfaat dalam membantu mahasiswa mengelola tugas kelompok secara lebih efektif, terorganisasi, dan kolaboratif.
+	Demikian proposal proyek akhir TUDOO ini disusun sebagai rancangan pengembangan aplikasi Mobile Programming. Kami berharap aplikasi ini dapat memenuhi kompetensi praktikum serta memberikan manfaat dalam membantu mahasiswa mengelola tugas kelompok secara lebih efektif, terorganisasi, dan kolaboratif.
 

@@ -3,10 +3,13 @@ import 'package:get/get.dart';
 
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
+import '../widgets/flo_mascot.dart';
 import '../widgets/knit_auth_shell.dart';
+import '../widgets/login_shell.dart';
 import '../widgets/password_strength_meter.dart';
 
-/// Halaman Login bertema palet "Coklat Rajut" dengan animasi masuk ringan.
+/// 02A — Halaman Login dengan email, password, validasi, dan Lupa Password.
+/// Tampilannya: latar gradasi + gelembung dengan kartu form (lihat [LoginShell]).
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -36,34 +39,82 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  void _showForgotPasswordDialog() {
+    final resetFormKey = GlobalKey<FormState>();
+    final resetEmailCtrl = TextEditingController(text: emailController.text);
+
+    Get.dialog(
+      AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.lock_reset_rounded, color: AppTheme.primaryPurple),
+            SizedBox(width: AppSpacing.s8),
+            Expanded(child: Text('Lupa Password')),
+          ],
+        ),
+        content: Form(
+          key: resetFormKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi.',
+              ),
+              const SizedBox(height: AppSpacing.s16),
+              TextFormField(
+                controller: resetEmailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: knitInputDecoration(
+                  label: 'Email Terdaftar',
+                  hint: 'nama@email.com',
+                  icon: Icons.email_rounded,
+                ),
+                validator: validateEmailField,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (resetFormKey.currentState!.validate()) {
+                final email = resetEmailCtrl.text;
+                Get.back();
+                Get.find<AuthController>().requestPasswordReset(email);
+              }
+            },
+            child: const Text('Kirim Tautan'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authController = Get.find<AuthController>();
 
-    return KnitAuthScaffold(
-      badgeIcon: Icons.menu_book_rounded,
+    return LoginShell(
       children: [
-        const SizedBox(height: 18),
-        const Text(
+        const Center(child: TudooLogo(size: 32)),
+        const SizedBox(height: AppSpacing.s12),
+        Text(
           'Login',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.ink,
-            letterSpacing: -0.5,
-          ),
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 6),
-        const Text(
+        const SizedBox(height: AppSpacing.s4),
+        Text(
           'Sign in to your account',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: AppTheme.mutedInk,
-          ),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: AppSpacing.s24),
         Form(
           key: _formKey,
           child: Column(
@@ -74,25 +125,23 @@ class _LoginPageState extends State<LoginPage> {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
-                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Email',
                   hint: 'name@example.com',
-                  icon: Icons.email_outlined,
+                  icon: Icons.email_rounded,
                 ),
                 validator: validateEmailField,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s16),
               TextFormField(
                 controller: passwordController,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submitLogin(),
-                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Password',
                   hint: '••••••••',
-                  icon: Icons.lock_outline_rounded,
+                  icon: Icons.lock_rounded,
                   suffixIcon: KnitVisibilityToggle(
                     obscure: _obscurePassword,
                     onPressed: () {
@@ -104,7 +153,15 @@ class _LoginPageState extends State<LoginPage> {
                     ? 'Minimal 6 karakter'
                     : null,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.s8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _showForgotPasswordDialog,
+                  child: const Text('Lupa Password?'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s12),
               Obx(
                 () => KnitBounceButton(
                   label: 'Sign In',
@@ -112,33 +169,18 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: _submitLogin,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s16),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Belum punya akun? ',
-                    style: TextStyle(
-                      color: AppTheme.mutedInk,
-                      fontSize: 13.5,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   TextButton(
                     onPressed: () => Get.toNamed('/register'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.knitBrown,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Register',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
-                    ),
+                    child: const Text('Register'),
                   ),
                 ],
               ),

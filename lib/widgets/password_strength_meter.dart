@@ -56,7 +56,7 @@ class PasswordCheckResult {
 
   Color get color {
     if (passedCount <= 2) return AppTheme.danger;
-    if (passedCount <= 4) return AppTheme.warning;
+    if (passedCount <= 4) return AppTheme.xpGold;
     return AppTheme.success;
   }
 
@@ -101,14 +101,14 @@ class KnitPasswordStrengthMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final result = PasswordCheckResult.evaluate(password);
-    final activeColor = password.isEmpty ? AppTheme.oat : result.color;
+    final activeColor = password.isEmpty ? AppTheme.border : result.color;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: LinearProgressIndicator(
         value: result.progress,
         minHeight: 7,
-        backgroundColor: AppTheme.oat.withValues(alpha: 0.45),
+        backgroundColor: AppTheme.softLavender,
         valueColor: AlwaysStoppedAnimation<Color>(activeColor),
       ),
     );
