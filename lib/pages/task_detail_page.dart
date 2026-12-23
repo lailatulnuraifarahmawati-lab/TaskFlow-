@@ -9,12 +9,11 @@ import 'package:http/http.dart' as http;
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/notes_controller.dart';
-import '../models/tudoo_models.dart';
+import '../models/taskflow_models.dart';
 import '../services/proof_picker.dart';
-import '../widgets/tudoo_ui.dart';
 import 'views/task_form_dialog.dart';
 
-/// 06B — Detail Tugas: Deskripsi, Priority, Deadline, Assignee, Checklist, & Attachment.
+/// Halaman Detail Tugas & Bukti Pengerjaan (Modul H).
 class TaskDetailPage extends StatefulWidget {
   final String taskId;
 
@@ -26,7 +25,6 @@ class TaskDetailPage extends StatefulWidget {
 
 class _TaskDetailPageState extends State<TaskDetailPage> {
   final _noteCtrl = TextEditingController();
-  final _checklistCtrl = TextEditingController();
   bool _isProcessing = false;
 
   Future<String> _getAddressFromCoordinates(
@@ -150,7 +148,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   @override
   void dispose() {
     _noteCtrl.dispose();
-    _checklistCtrl.dispose();
     super.dispose();
   }
 
@@ -177,8 +174,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         catatan: _noteCtrl.text,
       );
       Get.snackbar(
-        'Lampiran Tersimpan',
-        'Bukti pengerjaan berhasil dilampirkan (+15 XP)',
+        'Bukti Tersimpan',
+        'Foto bukti pengerjaan berhasil dilampirkan',
         snackPosition: SnackPosition.BOTTOM,
         margin: const EdgeInsets.all(12),
       );
@@ -205,8 +202,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             : _noteCtrl.text.trim(),
       );
       Get.snackbar(
-        'Lampiran Tersimpan',
-        'Snapshot foto bukti berhasil dilampirkan (+15 XP)',
+        'Bukti Tersimpan',
+        'Snapshot foto bukti berhasil dilampirkan',
         snackPosition: SnackPosition.BOTTOM,
         margin: const EdgeInsets.all(12),
       );
@@ -231,7 +228,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               top: 8,
               right: 8,
               child: IconButton.filled(
-                tooltip: 'Tutup pratinjau',
                 onPressed: () => Get.back(),
                 icon: const Icon(Icons.close_rounded),
               ),
@@ -242,21 +238,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
-  void _addChecklist(NotesController notes, String taskId) {
-    final text = _checklistCtrl.text.trim();
-    if (text.isEmpty) return;
-    notes.addChecklistItem(taskId, text);
-    _checklistCtrl.clear();
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = Get.find<AuthController>();
     final notes = Get.find<NotesController>();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detail Tugas'),
+        title: const Text('Detail Tugas & Bukti'),
         actions: [
           Obx(() {
             final task = notes.findTaskById(widget.taskId);
@@ -265,19 +255,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             }
             return IconButton(
               tooltip: 'Edit Tugas',
-<<<<<<< HEAD
               onPressed: () =>
                   showTaskFormDialog(context, auth, notes, existingTask: task),
               icon: const Icon(Icons.edit_outlined),
-=======
-              onPressed: () => showTaskFormDialog(
-                context,
-                auth,
-                notes,
-                existingTask: task,
-              ),
-              icon: const Icon(Icons.edit_rounded),
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
             );
           }),
         ],
@@ -297,7 +277,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           }
         }
 
-<<<<<<< HEAD
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -315,89 +294,58 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                             task.judul,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
-=======
-        final isHigh = task.prioritas == 'Tinggi';
-        final width = MediaQuery.sizeOf(context).width;
-        final pad = AppBreakpoints.pagePadding(width);
-
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
-            child: ListView(
-              padding: EdgeInsets.all(pad),
-              children: [
-                // Header & Metadata
-                TudooCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              task.judul,
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
                           ),
-                          const SizedBox(width: AppSpacing.s12),
-                          DropdownButton<TaskStatus>(
-                            value: task.status,
-                            underline: const SizedBox.shrink(),
-                            items: TaskStatus.values
-                                .map(
-                                  (st) => DropdownMenuItem(
-                                    value: st,
-                                    child: Text(st.label),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: notes.canEditTasks
-                                ? (val) {
-                                    if (val != null) {
-                                      notes.updateTaskStatus(task.id, val);
-                                    }
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<TaskStatus>(
+                          value: task.status,
+                          underline: const SizedBox.shrink(),
+                          items: TaskStatus.values
+                              .map(
+                                (st) => DropdownMenuItem(
+                                  value: st,
+                                  child: Text(st.label),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: notes.canEditTasks
+                              ? (val) {
+                                  if (val != null) {
+                                    notes.updateTaskStatus(task.id, val);
                                   }
-                                : null,
-                          ),
-                        ],
-                      ),
-                      if (task.deskripsi.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.s12),
-                        Text(
-                          task.deskripsi,
-                          style: Theme.of(context).textTheme.bodyLarge,
+                                }
+                              : null,
                         ),
                       ],
-                      const SizedBox(height: AppSpacing.s16),
-                      Wrap(
-                        spacing: AppSpacing.s8,
-                        runSpacing: AppSpacing.s8,
-                        children: [
-                          TudooBadge(
-                            label: task.penanggungJawab,
-                            icon: Icons.person_rounded,
-                          ),
-                          isHigh
-                              ? TudooBadge.danger(
-                                  'Prioritas: ${task.prioritas}',
-                                  icon: Icons.flag_rounded,
-                                )
-                              : TudooBadge(
-                                  label: 'Prioritas: ${task.prioritas}',
-                                  icon: Icons.flag_rounded,
-                                ),
-                          TudooBadge.info(
-                            'Deadline: ${task.tenggat}',
-                            icon: Icons.schedule_rounded,
-                          ),
-                        ],
+                    ),
+                    if (task.deskripsi.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        task.deskripsi,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
-                  ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _DetailPill(
+                          icon: Icons.person_outline_rounded,
+                          label: task.penanggungJawab,
+                        ),
+                        _DetailPill(
+                          icon: Icons.flag_outlined,
+                          label: 'Prioritas: ${task.prioritas}',
+                        ),
+                        _DetailPill(
+                          icon: Icons.schedule_rounded,
+                          label: 'Tenggat: ${task.tenggat}',
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-<<<<<<< HEAD
               ),
             ),
             const SizedBox(height: 14),
@@ -439,31 +387,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Image.memory(proofBytes, fit: BoxFit.cover),
-=======
-                const SizedBox(height: AppSpacing.s16),
-
-                // Checklist Sub-tugas
-                TudooCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.fact_check_rounded,
-                            color: AppTheme.primaryPurple,
                           ),
-                          const SizedBox(width: AppSpacing.s8),
-                          Expanded(
-                            child: Text(
-                              'Checklist (${task.checklistDoneCount}/${task.checklist.length})',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
-                          ),
-                        ],
+                        ),
                       ),
-<<<<<<< HEAD
                       const SizedBox(height: 10),
                       if (task.buktiCatatan != null &&
                           task.buktiCatatan!.isNotEmpty)
@@ -493,31 +419,25 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
                         child: Column(
-=======
-                      const SizedBox(height: AppSpacing.s12),
-                      if (notes.canEditTasks)
-                        Row(
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
                           children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _checklistCtrl,
-                                onSubmitted: (_) =>
-                                    _addChecklist(notes, task.id),
-                                decoration: const InputDecoration(
-                                  hintText: 'Tambah item checklist...',
-                                ),
-                              ),
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 36,
+                              color: colorScheme.onSurfaceVariant,
                             ),
-                            const SizedBox(width: AppSpacing.s8),
-                            IconButton.filled(
-                              tooltip: 'Tambah checklist',
-                              onPressed: () => _addChecklist(notes, task.id),
-                              icon: const Icon(Icons.add_rounded),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Belum ada foto bukti pengerjaan',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Ambil foto dari kamera atau pilih gambar untuk dilampirkan.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
                         ),
-<<<<<<< HEAD
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -554,194 +474,42 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                               size: 18,
                             ),
                             label: const Text('Ambil Foto Kamera'),
-=======
-                      const SizedBox(height: AppSpacing.s8),
-                      if (task.checklist.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.s8,
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
                           ),
-                          child: Text(
-                            'Belum ada item checklist.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                      else
-                        ...task.checklist.map((item) {
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Checkbox(
-                              value: item.isDone,
-                              onChanged: notes.canEditTasks
-                                  ? (_) => notes.toggleChecklistItem(
-                                        task.id,
-                                        item.id,
-                                      )
-                                  : null,
+                          OutlinedButton.icon(
+                            onPressed: () => _attachFromPicker(
+                              notes,
+                              task,
+                              preferCamera: false,
                             ),
-                            title: Text(
-                              item.title,
-                              style: TextStyle(
-                                decoration: item.isDone
-                                    ? TextDecoration.lineThrough
-                                    : TextDecoration.none,
+                            icon: const Icon(
+                              Icons.photo_library_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Pilih Gambar'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _attachSnapshotDemo(notes, task),
+                            icon: const Icon(
+                              Icons.document_scanner_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Snapshot Kamera'),
+                          ),
+                          if (proofBytes != null)
+                            TextButton.icon(
+                              onPressed: () => notes.removeProof(task.id),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppTheme.danger,
                               ),
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: const Text('Hapus Bukti'),
                             ),
-                            trailing: notes.canEditTasks
-                                ? IconButton(
-                                    tooltip: 'Hapus item checklist',
-                                    onPressed: () => notes.removeChecklistItem(
-                                      task.id,
-                                      item.id,
-                                    ),
-                                    icon: const Icon(Icons.delete_outline_rounded),
-                                  )
-                                : null,
-                          );
-                        }),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-
-                // Attachment / Bukti Pengerjaan
-                TudooCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.attachment_rounded,
-                            color: AppTheme.primaryPurple,
-                          ),
-                          const SizedBox(width: AppSpacing.s8),
-                          Expanded(
-                            child: Text(
-                              'Lampiran & Bukti Pengerjaan',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.s12),
-                      if (proofBytes != null) ...[
-                        GestureDetector(
-                          onTap: () => _openZoomPreview(proofBytes!),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.input),
-                            child: Container(
-                              width: double.infinity,
-                              constraints: const BoxConstraints(maxHeight: 260),
-                              child: Image.memory(
-                                proofBytes,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.s8),
-                        if (task.buktiCatatan != null &&
-                            task.buktiCatatan!.isNotEmpty)
-                          Text(
-                            task.buktiCatatan!,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        if (task.buktiWaktu != null)
-                          Text(
-                            'Diunggah: ${task.buktiWaktu} · Ketuk foto untuk perbesar',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        const SizedBox(height: AppSpacing.s12),
-                      ] else ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(AppSpacing.s20),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(AppRadius.input),
-                          ),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.add_a_photo_rounded,
-                                size: 36,
-                                color: AppTheme.primaryPurple,
-                              ),
-                              const SizedBox(height: AppSpacing.s8),
-                              Text(
-                                'Belum ada lampiran bukti',
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              const SizedBox(height: AppSpacing.s4),
-                              Text(
-                                'Ambil foto kamera, pilih gambar, atau lampirkan snapshot.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.s12),
-                      ],
-                      TextField(
-                        controller: _noteCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Catatan Lampiran (opsional)',
-                          hintText: 'Contoh: Hasil progres di perangkat',
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.s12),
-                      if (_isProcessing)
-                        const Center(child: CircularProgressIndicator())
-                      else
-                        Wrap(
-                          spacing: AppSpacing.s8,
-                          runSpacing: AppSpacing.s8,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () => _attachFromPicker(
-                                notes,
-                                task,
-                                preferCamera: true,
-                              ),
-                              icon: const Icon(Icons.camera_alt_rounded),
-                              label: const Text('Ambil Foto Kamera'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => _attachFromPicker(
-                                notes,
-                                task,
-                                preferCamera: false,
-                              ),
-                              icon: const Icon(Icons.photo_library_rounded),
-                              label: const Text('Pilih Gambar'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => _attachSnapshotDemo(notes, task),
-                              icon: const Icon(Icons.document_scanner_rounded),
-                              label: const Text('Snapshot Kamera'),
-                            ),
-                            if (proofBytes != null)
-                              TextButton.icon(
-                                onPressed: () => notes.removeProof(task.id),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppTheme.dangerInk,
-                                ),
-                                icon: const Icon(Icons.delete_rounded),
-                                label: const Text('Hapus Bukti'),
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
-<<<<<<< HEAD
             const SizedBox(height: 14),
             Card(
               child: Padding(
@@ -819,11 +587,35 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               ),
             ),
           ],
-=======
-          ),
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
         );
       }),
+    );
+  }
+}
+
+class _DetailPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _DetailPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
     );
   }
 }

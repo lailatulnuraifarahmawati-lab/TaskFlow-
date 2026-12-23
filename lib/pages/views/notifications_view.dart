@@ -3,11 +3,11 @@ import 'package:get/get.dart';
 
 import '../../config/app_theme.dart';
 import '../../controllers/notes_controller.dart';
-import '../../models/tudoo_models.dart';
-import '../../widgets/tudoo_ui.dart';
+import '../../models/taskflow_models.dart';
 import '../task_detail_page.dart';
 
-/// Pusat Notifikasi Kelompok: pengingat deadline, tugas baru, perubahan status.
+/// Pusat Notifikasi Kelompok: pengingat deadline, tugas baru, perubahan status,
+/// dan pengingat tugas belum selesai (Modul G).
 class NotificationsView extends StatelessWidget {
   final NotesController notes;
 
@@ -26,47 +26,49 @@ class NotificationsView extends StatelessWidget {
     }
   }
 
-  Color _colorFor(AppNotificationType type) {
+  Color _colorFor(AppNotificationType type, ColorScheme scheme) {
     switch (type) {
       case AppNotificationType.deadline:
-        return AppTheme.dangerInk;
+        return AppTheme.danger;
       case AppNotificationType.newTask:
-        return AppTheme.primaryPurple;
+        return scheme.primary;
       case AppNotificationType.statusChange:
-        return AppTheme.successInk;
+        return AppTheme.success;
       case AppNotificationType.reminder:
-        return AppTheme.infoInk;
+        return AppTheme.warning;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = AppBreakpoints.pagePadding(width);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Obx(() {
       final items = notes.notifications;
       final unread = notes.unreadNotificationCount;
 
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, pad, pad, 96),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         children: [
           Wrap(
-            spacing: AppSpacing.s8,
-            runSpacing: AppSpacing.s8,
+            spacing: 8,
+            runSpacing: 8,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Notifikasi ($unread belum dibaca)',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               Wrap(
-                spacing: AppSpacing.s8,
+                spacing: 8,
                 children: [
                   OutlinedButton.icon(
                     onPressed: notes.refreshDeadlineReminders,
-                    icon: const Icon(Icons.alarm_add_rounded),
+                    icon: const Icon(Icons.alarm_add_rounded, size: 17),
                     label: const Text('Cek Pengingat'),
                   ),
                   if (unread > 0)
@@ -78,23 +80,23 @@ class NotificationsView extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.s12),
+          const SizedBox(height: 12),
           if (items.isEmpty)
-            const TudooCard(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.s20),
-                  child: Text('Belum ada notifikasi di grup ini.'),
-                ),
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('Belum ada notifikasi di kelompok ini.')),
               ),
             )
           else
             ...items.map((item) {
-              final accent = _colorFor(item.type);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                child: TudooCard(
-                  color: item.isRead ? null : AppTheme.softLavender,
+              final accent = _colorFor(item.type, colorScheme);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                color: item.isRead
+                    ? null
+                    : colorScheme.primaryContainer.withValues(alpha: 0.35),
+                child: ListTile(
                   onTap: () {
                     notes.markNotificationRead(item.id);
                     if (item.taskId != null &&
@@ -102,48 +104,34 @@ class NotificationsView extends StatelessWidget {
                       Get.to(() => TaskDetailPage(taskId: item.taskId!));
                     }
                   },
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  leading: CircleAvatar(
+                    backgroundColor: accent.withValues(alpha: 0.14),
+                    child: Icon(_iconFor(item.type), color: accent, size: 20),
+                  ),
+                  title: Row(
                     children: [
-                      CircleAvatar(
-                        backgroundColor: accent.withValues(alpha: 0.14),
-                        child: Icon(_iconFor(item.type), color: accent),
-                      ),
-                      const SizedBox(width: AppSpacing.s12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    item.title,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall,
-                                  ),
-                                ),
-                                if (!item.isRead)
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: AppTheme.primaryPurple,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.s4),
-                            Text(
-                              item.message,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                        child: Text(
+                          item.title,
+                          style: TextStyle(
+                            fontWeight: item.isRead
+                                ? FontWeight.w600
+                                : FontWeight.w800,
+                          ),
                         ),
                       ),
+                      if (!item.isRead)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                     ],
                   ),
+                  subtitle: Text(item.message),
                 ),
               );
             }),

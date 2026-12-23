@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../config/app_constants.dart';
-import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/flo_mascot.dart';
 
-/// 01A — Halaman Splash: menampilkan logo TUDOO & Flo lalu memeriksa sesi tersimpan.
+/// Halaman awal (Poin 01: Alur Autentikasi Mobile)
+/// Mengecek apakah token tersimpan di FlutterSecureStorage sebelum menentukan rute.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -29,43 +28,49 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = Get.find<AuthController>();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.s24),
-            child: Obx(
-              () => Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FloMascot(
-                    size: 120,
-                    mood: FloMood.happy,
-                    reduceMotion: auth.reduceMotion.value,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: AppSpacing.s20),
-                  const TudooLogo(size: 44),
-                  const SizedBox(height: AppSpacing.s8),
-                  Text(
-                    AppConstants.appTagline,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  child: Icon(
+                    Icons.lock_person_rounded,
+                    size: 56,
+                    color: colorScheme.onPrimaryContainer,
                   ),
-                  const SizedBox(height: AppSpacing.s32),
-                  const SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  ),
-                  const SizedBox(height: AppSpacing.s12),
-                  Text(
-                    'Memuat ruang kerja TUDOO...',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  AppConstants.appTitle,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppConstants.institutionInfo,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 28),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 14),
+                const Text('Memeriksa token sesi di Secure Storage...'),
+              ],
             ),
           ),
         ),
@@ -73,3 +78,4 @@ class _SplashPageState extends State<SplashPage> {
     );
   }
 }
+

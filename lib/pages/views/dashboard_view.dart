@@ -4,202 +4,260 @@ import 'package:get/get.dart';
 import '../../config/app_theme.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/notes_controller.dart';
-import '../../controllers/rewards_controller.dart';
-import '../../models/tudoo_models.dart';
-import '../../widgets/tudoo_ui.dart';
+import '../../models/taskflow_models.dart';
 import '../task_detail_page.dart';
 
-/// 04 — Dashboard: Greeting, XP, Streak, Daily Missions, dan Tugas Terdekat.
+/// Dashboard responsif (mobile & web friendly) menampilkan ringkasan tugas,
+/// progres kelompok, dan deadline terdekat (Modul C).
 class DashboardView extends StatelessWidget {
   final AuthController auth;
   final NotesController notes;
-  final RewardsController rewards;
   final VoidCallback onAddTask;
-  final VoidCallback onOpenTasks;
+  final VoidCallback onOpenGroups;
   final VoidCallback onOpenKanban;
-  final VoidCallback onOpenRewards;
-  final VoidCallback onOpenGroupDashboard;
+  final VoidCallback onOpenReport;
 
   const DashboardView({
     super.key,
     required this.auth,
     required this.notes,
-    required this.rewards,
     required this.onAddTask,
-    required this.onOpenTasks,
+    required this.onOpenGroups,
     required this.onOpenKanban,
-    required this.onOpenRewards,
-    required this.onOpenGroupDashboard,
+    required this.onOpenReport,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Obx(() {
-      final profile = auth.userProfile.value;
       final group = notes.activeGroup;
+      final profile = auth.userProfile.value;
+      final total = notes.tasks.length;
+      final todo = notes.todoCount;
+      final inProg = notes.inProgressCount;
+      final done = notes.completedCount;
+      final percent = notes.completionPercent;
+      final ratio = notes.completionRatio;
       final deadlines = notes.upcomingDeadlines.take(4).toList();
-      final missions = rewards.dailyMissions;
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final pad = AppBreakpoints.pagePadding(width);
-          final isCompact = AppBreakpoints.isCompactMobile(width);
-          final isTwoCol = width >= 700;
+          final isWide = constraints.maxWidth >= 760;
 
           return ListView(
-            padding: EdgeInsets.fromLTRB(pad, pad, pad, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              // Greeting + Flo Banner
+              // Banner sambutan & info kelompok aktif
               Container(
-                padding: EdgeInsets.all(
-                  isCompact ? AppSpacing.s16 : AppSpacing.s20,
-                ),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [AppTheme.primaryPurple, AppTheme.darkPurple],
+                    colors: [
+                      AppTheme.espresso,
+                      AppTheme.cocoa,
+                      AppTheme.knitBrown,
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.espresso.withValues(alpha: 0.20),
+                      blurRadius: 16,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: AppSpacing.s8,
-                            runSpacing: AppSpacing.s8,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              TudooBadge(
-                                label: group?.nama ?? 'Ruang Kerja',
-                                icon: Icons.groups_rounded,
-                                backgroundColor:
-                                    AppTheme.white.withValues(alpha: 0.18),
-                                foregroundColor: AppTheme.white,
+                              const Icon(
+                                Icons.groups_rounded,
+                                size: 14,
+                                color: AppTheme.oat,
                               ),
-                              TudooBadge.xp('Level ${rewards.level}'),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.s12),
-                          Text(
-                            'Halo, ${profile.fullName}!',
-                            style: (isCompact
-                                    ? Theme.of(context).textTheme.headlineSmall
-                                    : Theme.of(context)
-                                        .textTheme
-                                        .headlineMedium)
-                                ?.copyWith(color: AppTheme.white),
-                          ),
-                          const SizedBox(height: AppSpacing.s4),
-                          Text(
-                            'Selesaikan ${notes.pendingCount} tugas tersisa untuk menjaga streak ${rewards.streak.value} harimu.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: AppTheme.white.withValues(alpha: 0.9),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${group?.nama ?? 'Kelompok'} · ${group?.id ?? ''}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                          ),
-                          const SizedBox(height: AppSpacing.s16),
-                          Wrap(
-                            spacing: AppSpacing.s8,
-                            runSpacing: AppSpacing.s8,
-                            children: [
-                              if (notes.canEditTasks)
-                                FilledButton.icon(
-                                  onPressed: onAddTask,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppTheme.white,
-                                    foregroundColor: AppTheme.darkPurple,
-                                  ),
-                                  icon: const Icon(Icons.add_task_rounded),
-                                  label: const Text('Tugas Baru'),
-                                ),
-                              OutlinedButton.icon(
-                                onPressed: onOpenKanban,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppTheme.white,
-                                  side: BorderSide(
-                                    color:
-                                        AppTheme.white.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                                icon: const Icon(Icons.view_kanban_rounded),
-                                label: const Text('Board'),
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.oat.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Akses: ${notes.currentUserAccess.label}',
+                            style: const TextStyle(
+                              color: AppTheme.cream,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Halo, ${profile.fullName}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      group?.deskripsi ??
+                          'Pantau progres tugas kelompok, deadline, dan kolaborasi tim.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        if (notes.canEditTasks)
+                          ElevatedButton.icon(
+                            onPressed: onAddTask,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.paper,
+                              foregroundColor: AppTheme.espresso,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_task_rounded, size: 18),
+                            label: const Text('Tugas Baru'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: onOpenGroups,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: BorderSide(
+                              color: AppTheme.oat.withValues(alpha: 0.7),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.share_rounded, size: 18),
+                          label: const Text('Kelompok & Undangan'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.s16),
+              const SizedBox(height: 16),
 
-              // XP & Streak Row
-              if (isTwoCol)
+              // Grid KPI 4 metrik (4 kolom di web, 2x2 di mobile)
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: isWide ? 4 : 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: isWide ? 1.55 : 1.45,
+                children: [
+                  _KpiCard(
+                    title: 'Seluruh Tugas',
+                    value: '$total',
+                    icon: Icons.assignment_rounded,
+                    accent: colorScheme.primary,
+                  ),
+                  _KpiCard(
+                    title: 'Belum Dikerjakan',
+                    value: '$todo',
+                    icon: Icons.radio_button_unchecked_rounded,
+                    accent: AppTheme.warning,
+                  ),
+                  _KpiCard(
+                    title: 'Sedang Dikerjakan',
+                    value: '$inProg',
+                    icon: Icons.autorenew_rounded,
+                    accent: AppTheme.caramel,
+                  ),
+                  _KpiCard(
+                    title: 'Tugas Selesai',
+                    value: '$done',
+                    icon: Icons.check_circle_rounded,
+                    accent: AppTheme.success,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Ringkasan Progres & Deadline Terdekat
+              if (isWide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: _XpLevelCard(
-                        rewards: rewards,
-                        onTap: onOpenRewards,
+                      flex: 5,
+                      child: _ProgressSummaryCard(
+                        percent: percent,
+                        ratio: ratio,
+                        done: done,
+                        total: total,
+                        proofCount: notes.proofCount,
+                        onOpenKanban: onOpenKanban,
+                        onOpenReport: onOpenReport,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.s16),
+                    const SizedBox(width: 14),
                     Expanded(
-                      child: _StreakCard(
-                        rewards: rewards,
-                        onTap: onOpenRewards,
-                      ),
+                      flex: 6,
+                      child: _DeadlinesCard(deadlines: deadlines),
                     ),
                   ],
                 )
               else ...[
-                _XpLevelCard(rewards: rewards, onTap: onOpenRewards),
-                const SizedBox(height: AppSpacing.s12),
-                _StreakCard(rewards: rewards, onTap: onOpenRewards),
-              ],
-              const SizedBox(height: AppSpacing.s16),
-
-              // Daily Missions & Tugas Terdekat
-              if (isTwoCol)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _DailyMissionsCard(
-                        missions: missions,
-                        onClaim: rewards.claimMission,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s16),
-                    Expanded(
-                      child: _UpcomingDeadlinesCard(
-                        deadlines: deadlines,
-                        onOpenTasks: onOpenTasks,
-                        onOpenGroupDashboard: onOpenGroupDashboard,
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                _DailyMissionsCard(
-                  missions: missions,
-                  onClaim: rewards.claimMission,
+                _ProgressSummaryCard(
+                  percent: percent,
+                  ratio: ratio,
+                  done: done,
+                  total: total,
+                  proofCount: notes.proofCount,
+                  onOpenKanban: onOpenKanban,
+                  onOpenReport: onOpenReport,
                 ),
-                const SizedBox(height: AppSpacing.s12),
-                _UpcomingDeadlinesCard(
-                  deadlines: deadlines,
-                  onOpenTasks: onOpenTasks,
-                  onOpenGroupDashboard: onOpenGroupDashboard,
-                ),
+                const SizedBox(height: 14),
+                _DeadlinesCard(deadlines: deadlines),
               ],
             ],
           );
@@ -209,354 +267,270 @@ class DashboardView extends StatelessWidget {
   }
 }
 
-class _XpLevelCard extends StatelessWidget {
-  final RewardsController rewards;
-  final VoidCallback onTap;
+class _KpiCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color accent;
 
-  const _XpLevelCard({required this.rewards, required this.onTap});
+  const _KpiCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.accent,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return TudooCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s8),
-                decoration: BoxDecoration(
-                  color: AppTheme.xpGold.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(AppRadius.button),
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: accent),
                 ),
-                child: const Icon(
-                  Icons.star_rounded,
-                  color: AppTheme.goldInk,
-                  semanticLabel: 'Ikon XP',
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total XP',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Text(
-                      '${rewards.xp.value} XP · Level ${rewards.level}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: rewards.levelProgress,
-              minHeight: 8,
-              backgroundColor: AppTheme.softLavender,
-              valueColor: const AlwaysStoppedAnimation(AppTheme.primaryPurple),
+              ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            '${rewards.xpToNextLevel} XP lagi menuju Level ${rewards.level + 1}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _StreakCard extends StatelessWidget {
-  final RewardsController rewards;
-  final VoidCallback onTap;
+class _ProgressSummaryCard extends StatelessWidget {
+  final int percent;
+  final double ratio;
+  final int done;
+  final int total;
+  final int proofCount;
+  final VoidCallback onOpenKanban;
+  final VoidCallback onOpenReport;
 
-  const _StreakCard({required this.rewards, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    const days = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
-    return TudooCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s8),
-                decoration: BoxDecoration(
-                  color: AppTheme.softLavender,
-                  borderRadius: BorderRadius.circular(AppRadius.button),
-                ),
-                child: const Icon(
-                  Icons.local_fire_department_rounded,
-                  color: AppTheme.primaryPurple,
-                  semanticLabel: 'Ikon Streak Harian',
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Streak Produktif',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Text(
-                      '${rewards.streak.value} Hari Berturut-turut',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-              ),
-              TudooBadge.xp('Rekor ${rewards.bestStreak.value}h'),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: List.generate(7, (idx) {
-              final active = idx < rewards.weekActivity.length &&
-                  rewards.weekActivity[idx];
-              return Column(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? AppTheme.primaryPurple
-                          : AppTheme.softLavender,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      active
-                          ? Icons.check_rounded
-                          : Icons.circle_outlined,
-                      size: 14,
-                      color: active ? AppTheme.white : AppTheme.mutedText,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.s4),
-                  Text(
-                    days[idx],
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ],
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DailyMissionsCard extends StatelessWidget {
-  final List<DailyMission> missions;
-  final ValueChanged<String> onClaim;
-
-  const _DailyMissionsCard({
-    required this.missions,
-    required this.onClaim,
+  const _ProgressSummaryCard({
+    required this.percent,
+    required this.ratio,
+    required this.done,
+    required this.total,
+    required this.proofCount,
+    required this.onOpenKanban,
+    required this.onOpenReport,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TudooCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.flag_circle_rounded, color: AppTheme.primaryPurple),
-              SizedBox(width: AppSpacing.s8),
-              Expanded(
-                child: Text(
-                  'Misi Harian',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          ...missions.map((m) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.s12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.input),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            m.title,
-                            style: Theme.of(context).textTheme.titleSmall,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ringkasan Progres Kelompok',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                SizedBox(
+                  width: 68,
+                  height: 68,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CircularProgressIndicator(
+                        value: ratio,
+                        strokeWidth: 7,
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                      ),
+                      Center(
+                        child: Text(
+                          '$percent%',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
                           ),
                         ),
-                        TudooBadge.xp('+${m.xpReward} XP'),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.s4),
-                    Text(
-                      m.description,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppSpacing.s8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: LinearProgressIndicator(
-                              value: m.ratio,
-                              minHeight: 7,
-                              backgroundColor: AppTheme.white,
-                              valueColor: AlwaysStoppedAnimation(
-                                m.isCompleted
-                                    ? AppTheme.success
-                                    : AppTheme.primaryPurple,
-                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$done dari $total tugas telah selesai',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$proofCount tugas sudah dilampiri bukti foto',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
                             ),
-                          ),
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 7,
                         ),
-                        const SizedBox(width: AppSpacing.s8),
-                        Text(
-                          '${m.progress}/${m.target}',
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                        if (m.isCompleted && !m.isClaimed) ...[
-                          const SizedBox(width: AppSpacing.s8),
-                          FilledButton(
-                            onPressed: () => onClaim(m.id),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(44, 36),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s12,
-                              ),
-                            ),
-                            child: const Text('Klaim'),
-                          ),
-                        ] else if (m.isClaimed) ...[
-                          const SizedBox(width: AppSpacing.s8),
-                          TudooBadge.success('Diklaim', icon: Icons.check_rounded),
-                        ],
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
-        ],
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onOpenKanban,
+                  icon: const Icon(Icons.view_kanban_rounded, size: 16),
+                  label: const Text('Buka Kanban'),
+                ),
+                TextButton.icon(
+                  onPressed: onOpenReport,
+                  icon: const Icon(Icons.analytics_outlined, size: 16),
+                  label: const Text('Laporan Lengkap'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _UpcomingDeadlinesCard extends StatelessWidget {
+class _DeadlinesCard extends StatelessWidget {
   final List<GroupTaskItem> deadlines;
-  final VoidCallback onOpenTasks;
-  final VoidCallback onOpenGroupDashboard;
 
-  const _UpcomingDeadlinesCard({
-    required this.deadlines,
-    required this.onOpenTasks,
-    required this.onOpenGroupDashboard,
-  });
+  const _DeadlinesCard({required this.deadlines});
 
   @override
   Widget build(BuildContext context) {
-    return TudooCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.event_available_rounded,
-                color: AppTheme.primaryPurple,
-              ),
-              const SizedBox(width: AppSpacing.s8),
-              const Expanded(
-                child: Text(
-                  'Tugas Terdekat',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-              ),
-              TextButton(
-                onPressed: onOpenTasks,
-                child: const Text('Lihat Semua'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          if (deadlines.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.s20),
-              child: Text('Semua tugas sudah selesai! Kerja bagus tim.'),
-            )
-          else
-            ...deadlines.map((task) {
-              final isHigh = task.prioritas == 'Tinggi';
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                onTap: () => Get.to(() => TaskDetailPage(taskId: task.id)),
-                leading: CircleAvatar(
-                  backgroundColor: isHigh
-                      ? AppTheme.danger.withValues(alpha: 0.2)
-                      : AppTheme.softLavender,
-                  child: Icon(
-                    Icons.assignment_rounded,
-                    color: isHigh ? AppTheme.dangerInk : AppTheme.primaryPurple,
-                    size: 20,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.event_available_rounded, color: colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Deadline Terdekat',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
-                title: Text(
-                  task.judul,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                subtitle: Text(
-                  '${task.penanggungJawab} · ${task.status.label}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: TudooBadge(
-                  label: task.tenggat,
-                  backgroundColor: isHigh
-                      ? AppTheme.danger.withValues(alpha: 0.2)
-                      : AppTheme.softLavender,
-                  foregroundColor:
-                      isHigh ? AppTheme.dangerInk : AppTheme.darkPurple,
-                ),
-              );
-            }),
-          const SizedBox(height: AppSpacing.s8),
-          OutlinedButton.icon(
-            onPressed: onOpenGroupDashboard,
-            icon: const Icon(Icons.analytics_rounded),
-            label: const Text('Buka Dashboard Grup'),
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (deadlines.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text('Semua tugas kelompok sudah selesai!'),
+              )
+            else
+              Column(
+                children: deadlines.map((task) {
+                  final statusColor = task.status == TaskStatus.inProgress
+                      ? AppTheme.caramel
+                      : AppTheme.warning;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    onTap: () => Get.to(() => TaskDetailPage(taskId: task.id)),
+                    leading: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: statusColor.withValues(alpha: 0.14),
+                      child: Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
+                        color: statusColor,
+                      ),
+                    ),
+                    title: Text(
+                      task.judul,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${task.penanggungJawab} · ${task.status.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        task.tenggat,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
       ),
     );
   }
