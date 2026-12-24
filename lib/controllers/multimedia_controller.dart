@@ -13,7 +13,7 @@ class MultimediaController extends GetxController {
   final isLoading = false.obs;
 
   // Memilih foto dari kamera
-  Future<void> ambilFotoKameramu() async {
+  Future<void> ambilFotoKamera() async {
     try {
       final hasil = await picker.pickImage(
         source: ImageSource.camera,
