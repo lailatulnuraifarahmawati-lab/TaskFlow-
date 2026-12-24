@@ -3,11 +3,9 @@ import 'package:get/get.dart';
 
 import '../../config/app_theme.dart';
 import '../../controllers/notes_controller.dart';
-import '../../models/tudoo_models.dart';
-import '../../widgets/tudoo_ui.dart';
 import '../task_detail_page.dart';
 
-/// 07 — Calendar: Agenda dan Deadline + Integrasi REST API Hari Libur.
+/// Kalender & Deadline + Integrasi REST API Hari Libur Nasional (Modul F).
 class CalendarView extends StatefulWidget {
   final NotesController notes;
 
@@ -56,9 +54,7 @@ class _CalendarViewState extends State<CalendarView> {
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final pad = AppBreakpoints.pagePadding(width);
-          final isWide = width >= 768;
+          final isWide = constraints.maxWidth >= 840;
 
           final calendarCard = _CalendarGridCard(
             focusedMonth: _focusedMonth,
@@ -75,7 +71,7 @@ class _CalendarViewState extends State<CalendarView> {
                 tasks: selectedTasks,
                 holidays: selectedHolidays,
               ),
-              const SizedBox(height: AppSpacing.s12),
+              const SizedBox(height: 12),
               _HolidayApiCard(
                 month: _focusedMonth,
                 holidays: monthHolidays,
@@ -86,13 +82,13 @@ class _CalendarViewState extends State<CalendarView> {
 
           if (isWide) {
             return ListView(
-              padding: EdgeInsets.fromLTRB(pad, pad, pad, 96),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 6, child: calendarCard),
-                    const SizedBox(width: AppSpacing.s16),
+                    const SizedBox(width: 16),
                     Expanded(flex: 5, child: agendaPanel),
                   ],
                 ),
@@ -101,10 +97,10 @@ class _CalendarViewState extends State<CalendarView> {
           }
 
           return ListView(
-            padding: EdgeInsets.fromLTRB(pad, pad, pad, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
             children: [
               calendarCard,
-              const SizedBox(height: AppSpacing.s16),
+              const SizedBox(height: 14),
               agendaPanel,
             ],
           );
@@ -146,156 +142,162 @@ class _CalendarGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final daysInMonth =
         DateTime(focusedMonth.year, focusedMonth.month + 1, 0).day;
-    final leadingEmpty = (focusedMonth.weekday - 1) % 7;
+    final leadingEmpty = (focusedMonth.weekday - 1) % 7; // Senin = 0
     final totalCells = leadingEmpty + daysInMonth;
     final rows = (totalCells / 7).ceil();
     final today = DateTime.now();
 
-    return TudooCard(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Bulan sebelumnya',
-                onPressed: () => onChangeMonth(-1),
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  '${_monthNames[focusedMonth.month - 1]} ${focusedMonth.year}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () => onChangeMonth(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Bulan berikutnya',
-                onPressed: () => onChangeMonth(1),
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          const Row(
-            children: [
-              _WeekdayLabel('Sen'),
-              _WeekdayLabel('Sel'),
-              _WeekdayLabel('Rab'),
-              _WeekdayLabel('Kam'),
-              _WeekdayLabel('Jum'),
-              _WeekdayLabel('Sab'),
-              _WeekdayLabel('Min', isWeekend: true),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          ...List.generate(rows, (row) {
-            return Row(
-              children: List.generate(7, (col) {
-                final cellIndex = row * 7 + col;
-                final dayNum = cellIndex - leadingEmpty + 1;
-                if (dayNum < 1 || dayNum > daysInMonth) {
-                  return const Expanded(child: SizedBox(height: 44));
-                }
+                Expanded(
+                  child: Text(
+                    '${_monthNames[focusedMonth.month - 1]} ${focusedMonth.year}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => onChangeMonth(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                _WeekdayLabel('Sen'),
+                _WeekdayLabel('Sel'),
+                _WeekdayLabel('Rab'),
+                _WeekdayLabel('Kam'),
+                _WeekdayLabel('Jum'),
+                _WeekdayLabel('Sab'),
+                _WeekdayLabel('Min', isWeekend: true),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ...List.generate(rows, (row) {
+              return Row(
+                children: List.generate(7, (col) {
+                  final cellIndex = row * 7 + col;
+                  final dayNum = cellIndex - leadingEmpty + 1;
+                  if (dayNum < 1 || dayNum > daysInMonth) {
+                    return const Expanded(child: SizedBox(height: 46));
+                  }
 
-                final cellDate =
-                    DateTime(focusedMonth.year, focusedMonth.month, dayNum);
-                final isSelected = cellDate.year == selectedDate.year &&
-                    cellDate.month == selectedDate.month &&
-                    cellDate.day == selectedDate.day;
-                final isToday = cellDate.year == today.year &&
-                    cellDate.month == today.month &&
-                    cellDate.day == today.day;
+                  final cellDate =
+                      DateTime(focusedMonth.year, focusedMonth.month, dayNum);
+                  final isSelected = cellDate.year == selectedDate.year &&
+                      cellDate.month == selectedDate.month &&
+                      cellDate.day == selectedDate.day;
+                  final isToday = cellDate.year == today.year &&
+                      cellDate.month == today.month &&
+                      cellDate.day == today.day;
 
-                final hasTasks = notes.tasksForDate(cellDate).isNotEmpty;
-                final hasHoliday = notes.holidaysForDate(cellDate).isNotEmpty;
+                  final hasTasks = notes.tasksForDate(cellDate).isNotEmpty;
+                  final hasHoliday = notes.holidaysForDate(cellDate).isNotEmpty;
 
-                return Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.button),
-                    onTap: () => onSelectDate(cellDate),
-                    child: Container(
-                      height: 44,
-                      margin: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppTheme.primaryPurple
-                            : (isToday
-                                ? AppTheme.softLavender
-                                : Colors.transparent),
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                        border: hasHoliday && !isSelected
-                            ? Border.all(
-                                color: AppTheme.danger,
-                              )
-                            : null,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '$dayNum',
-                            style: TextStyle(
-                              fontWeight: isSelected || isToday
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: isSelected
-                                  ? AppTheme.white
-                                  : (hasHoliday || col == 6
-                                      ? AppTheme.dangerInk
-                                      : null),
+                  return Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onSelectDate(cellDate),
+                      child: Container(
+                        height: 46,
+                        margin: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colorScheme.primary
+                              : (isToday
+                                  ? colorScheme.primaryContainer
+                                  : Colors.transparent),
+                          borderRadius: BorderRadius.circular(10),
+                          border: hasHoliday && !isSelected
+                              ? Border.all(
+                                  color: AppTheme.danger.withValues(alpha: 0.45),
+                                )
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '$dayNum',
+                              style: TextStyle(
+                                fontWeight: isSelected || isToday
+                                    ? FontWeight.bold
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (hasHoliday || col == 6
+                                        ? AppTheme.danger
+                                        : null),
+                              ),
                             ),
-                          ),
-                          if (hasTasks || hasHoliday) ...[
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (hasTasks)
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppTheme.white
-                                          : AppTheme.primaryPurple,
-                                      shape: BoxShape.circle,
+                            if (hasTasks || hasHoliday) ...[
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (hasTasks)
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppTheme.knitBrown,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                  ),
-                                if (hasTasks && hasHoliday)
-                                  const SizedBox(width: 3),
-                                if (hasHoliday)
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppTheme.xpGold
-                                          : AppTheme.dangerInk,
-                                      shape: BoxShape.circle,
+                                  if (hasTasks && hasHoliday)
+                                    const SizedBox(width: 3),
+                                  if (hasHoliday)
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? Colors.amberAccent
+                                            : AppTheme.danger,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                  ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              }),
-            );
-          }),
-          const SizedBox(height: AppSpacing.s12),
-          const Wrap(
-            spacing: AppSpacing.s16,
-            children: [
-              _LegendDot(color: AppTheme.primaryPurple, label: 'Deadline Tugas'),
-              _LegendDot(color: AppTheme.dangerInk, label: 'Hari Libur'),
-            ],
-          ),
-        ],
+                  );
+                }),
+              );
+            }),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 14,
+              children: const [
+                _LegendDot(color: AppTheme.knitBrown, label: 'Deadline Tugas'),
+                _LegendDot(color: AppTheme.danger, label: 'Hari Libur'),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -316,7 +318,7 @@ class _WeekdayLabel extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: isWeekend ? AppTheme.dangerInk : null,
+          color: isWeekend ? AppTheme.danger : null,
         ),
       ),
     );
@@ -339,8 +341,8 @@ class _LegendDot extends StatelessWidget {
           height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: AppSpacing.s4),
-        Text(label, style: const TextStyle(fontSize: 12)),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 11.5)),
       ],
     );
   }
@@ -349,7 +351,7 @@ class _LegendDot extends StatelessWidget {
 class _SelectedDayAgendaCard extends StatelessWidget {
   final DateTime selectedDate;
   final List<GroupTaskItem> tasks;
-  final List<HolidayItem> holidays;
+  final List<dynamic> holidays;
 
   const _SelectedDayAgendaCard({
     required this.selectedDate,
@@ -359,69 +361,82 @@ class _SelectedDayAgendaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TudooCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Agenda · ${NotesController.formatShortDate(selectedDate)}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          for (final h in holidays)
-            Container(
-              margin: const EdgeInsets.only(bottom: AppSpacing.s8),
-              padding: const EdgeInsets.all(AppSpacing.s12),
-              decoration: BoxDecoration(
-                color: AppTheme.danger.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(AppRadius.button),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.celebration_rounded,
-                    size: 18,
-                    color: AppTheme.dangerInk,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Jadwal · ${NotesController.formatShortDate(selectedDate)}',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            for (final h in holidays)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.danger.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppTheme.danger.withValues(alpha: 0.3),
                   ),
-                  const SizedBox(width: AppSpacing.s8),
-                  Expanded(
-                    child: Text(
-                      'Libur Nasional: ${h.name}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.dangerInk,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.celebration_rounded,
+                      size: 18,
+                      color: AppTheme.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Libur Nasional: ${h.name}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.danger,
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            if (tasks.isEmpty)
+              Text(
+                'Tidak ada deadline tugas pada tanggal ini.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              )
+            else
+              ...tasks.map(
+                (t) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onTap: () => Get.to(() => TaskDetailPage(taskId: t.id)),
+                  leading: Icon(
+                    t.selesai
+                        ? Icons.check_circle_rounded
+                        : Icons.assignment_late_outlined,
+                    color: t.selesai ? AppTheme.success : AppTheme.knitBrown,
                   ),
-                ],
-              ),
-            ),
-          if (tasks.isEmpty)
-            Text(
-              'Tidak ada deadline tugas pada tanggal ini.',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else
-            ...tasks.map(
-              (t) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                onTap: () => Get.to(() => TaskDetailPage(taskId: t.id)),
-                leading: Icon(
-                  t.selesai
-                      ? Icons.check_circle_rounded
-                      : Icons.schedule_rounded,
-                  color: t.selesai
-                      ? AppTheme.successInk
-                      : AppTheme.primaryPurple,
+                  title: Text(
+                    t.judul,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text('${t.penanggungJawab} · ${t.status.label}'),
                 ),
-                title: Text(
-                  t.judul,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                subtitle: Text('${t.penanggungJawab} · ${t.status.label}'),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -429,7 +444,7 @@ class _SelectedDayAgendaCard extends StatelessWidget {
 
 class _HolidayApiCard extends StatelessWidget {
   final DateTime month;
-  final List<HolidayItem> holidays;
+  final List<dynamic> holidays;
   final NotesController notes;
 
   const _HolidayApiCard({
@@ -440,52 +455,86 @@ class _HolidayApiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TudooCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.public_rounded, color: AppTheme.primaryPurple),
-              const SizedBox(width: AppSpacing.s8),
-              Expanded(
-                child: Text(
-                  'Hari Libur Nasional',
-                  style: Theme.of(context).textTheme.titleMedium,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.public_rounded, color: colorScheme.primary, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hari Libur (REST API)',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Muat ulang hari libur',
-                onPressed: notes.isLoadingHolidays.value
-                    ? null
-                    : () => notes.loadHolidays(month.year),
-                icon: notes.isLoadingHolidays.value
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          if (holidays.isEmpty)
-            const Text('Tidak ada hari libur nasional pada bulan ini.')
-          else
-            ...holidays.map(
-              (h) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
-                child: Row(
-                  children: [
-                    TudooBadge.danger('${h.date.day}/${h.date.month}'),
-                    const SizedBox(width: AppSpacing.s8),
-                    Expanded(child: Text(h.name)),
-                  ],
+                IconButton(
+                  tooltip: 'Muat ulang dari REST API',
+                  onPressed: notes.isLoadingHolidays.value
+                      ? null
+                      : () => notes.loadHolidays(month.year),
+                  icon: notes.isLoadingHolidays.value
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 20),
                 ),
-              ),
+              ],
             ),
-        ],
+            Text(
+              'Sumber: ${notes.holidaySourceLabel.value}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: notes.holidayFromApi.value
+                        ? AppTheme.success
+                        : colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 10),
+            if (holidays.isEmpty)
+              const Text('Tidak ada hari libur nasional pada bulan ini.')
+            else
+              ...holidays.map(
+                (h) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.danger.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${h.date.day}/${h.date.month}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.danger,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(h.name)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

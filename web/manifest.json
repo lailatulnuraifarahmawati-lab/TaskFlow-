@@ -1,11 +1,11 @@
 {
-    "name": "TUDOO",
-    "short_name": "TUDOO",
+    "name": "tugas_11",
+    "short_name": "tugas_11",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "TUDOO — Aplikasi Manajemen Tugas Kelompok.",
+    "description": "A new Flutter project.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

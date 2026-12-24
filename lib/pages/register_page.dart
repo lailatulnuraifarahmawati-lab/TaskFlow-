@@ -3,11 +3,11 @@ import 'package:get/get.dart';
 
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/flo_mascot.dart';
 import '../widgets/knit_auth_shell.dart';
 import '../widgets/password_strength_meter.dart';
 
-/// 02B — Halaman Register TUDOO dengan validasi password kuat.
+/// Halaman Register bertema palet "Coklat Rajut" dengan validasi kombinasi
+/// password kuat dan animasi masuk ringan.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -49,23 +49,29 @@ class _RegisterPageState extends State<RegisterPage> {
     final authController = Get.find<AuthController>();
 
     return KnitAuthScaffold(
-      badgeIcon: Icons.person_add_rounded,
+      badgeIcon: Icons.edit_note_rounded,
       children: [
-        const SizedBox(height: AppSpacing.s12),
-        const Center(child: TudooLogo(size: 32)),
-        const SizedBox(height: AppSpacing.s12),
-        Text(
+        const SizedBox(height: 18),
+        const Text(
           'Register',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.ink,
+            letterSpacing: -0.5,
+          ),
         ),
-        const SizedBox(height: AppSpacing.s4),
-        Text(
+        const SizedBox(height: 6),
+        const Text(
           'Create a new account',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
+          style: TextStyle(
+            fontSize: 14,
+            color: AppTheme.mutedInk,
+          ),
         ),
-        const SizedBox(height: AppSpacing.s24),
+        const SizedBox(height: 24),
         Form(
           key: _formKey,
           child: Column(
@@ -74,38 +80,41 @@ class _RegisterPageState extends State<RegisterPage> {
               TextFormField(
                 controller: nameController,
                 textInputAction: TextInputAction.next,
+                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Nama Lengkap',
                   hint: 'Masukkan nama lengkap',
-                  icon: Icons.badge_rounded,
+                  icon: Icons.badge_outlined,
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? 'Nama wajib diisi'
                     : null,
               ),
-              const SizedBox(height: AppSpacing.s12),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
+                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Email',
                   hint: 'name@example.com',
-                  icon: Icons.email_rounded,
+                  icon: Icons.email_outlined,
                 ),
                 validator: validateEmailField,
               ),
-              const SizedBox(height: AppSpacing.s12),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: passwordController,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
+                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Password',
                   hint: 'Min. 8 karakter kombinasi kuat',
-                  icon: Icons.lock_rounded,
+                  icon: Icons.lock_outline_rounded,
                   suffixIcon: KnitVisibilityToggle(
                     obscure: _obscurePassword,
                     onPressed: () {
@@ -115,18 +124,19 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 validator: PasswordCheckResult.validateStrong,
               ),
-              const SizedBox(height: AppSpacing.s8),
+              const SizedBox(height: 10),
               KnitPasswordStrengthMeter(password: passwordController.text),
-              const SizedBox(height: AppSpacing.s12),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: confirmPasswordController,
                 obscureText: _obscureConfirm,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submitRegister(),
+                style: const TextStyle(color: AppTheme.ink),
                 decoration: knitInputDecoration(
                   label: 'Konfirmasi Password',
                   hint: 'Ulangi password kuat Anda',
-                  icon: Icons.verified_user_rounded,
+                  icon: Icons.lock_reset_rounded,
                   suffixIcon: KnitVisibilityToggle(
                     obscure: _obscureConfirm,
                     onPressed: () {
@@ -144,7 +154,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   return null;
                 },
               ),
-              const SizedBox(height: AppSpacing.s20),
+              const SizedBox(height: 22),
               Obx(
                 () => KnitBounceButton(
                   label: 'Register',
@@ -152,18 +162,33 @@ class _RegisterPageState extends State<RegisterPage> {
                   onPressed: _submitRegister,
                 ),
               ),
-              const SizedBox(height: AppSpacing.s16),
+              const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
+                  const Text(
                     'Sudah punya akun? ',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: TextStyle(
+                      color: AppTheme.mutedInk,
+                      fontSize: 13.5,
+                    ),
                   ),
                   TextButton(
-                    onPressed: () => Get.offNamed('/login'),
-                    child: const Text('Sign In'),
+                    onPressed: () => Get.back(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.knitBrown,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Sign In',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ),
                 ],
               ),

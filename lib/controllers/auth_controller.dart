@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../config/app_constants.dart';
-import '../models/tudoo_models.dart';
+import '../models/taskflow_models.dart';
 import '../services/auth_service.dart';
 
 class AuthController extends GetxController {
@@ -25,8 +25,6 @@ class AuthController extends GetxController {
 
   static const String _localAccountsKey = 'local_registered_accounts';
   static const String _prefProfilesKey = 'user_profiles_map';
-  static const String _prefReduceMotionKey = 'tudoo_reduce_motion';
-  static const String _prefNotificationsKey = 'tudoo_notifications_enabled';
 
   final isLoggedIn = false.obs;
   final isLoading = false.obs;
@@ -36,16 +34,11 @@ class AuthController extends GetxController {
   final userEmail = ''.obs;
   final apiKey = ''.obs;
   final isDarkMode = false.obs;
-<<<<<<< HEAD
 
-=======
-  final reduceMotion = false.obs;
-  final notificationsEnabled = true.obs;
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
   final anggotaKelompok = <AnggotaKelompok>[].obs;
 
   final userProfile = const UserProfile(
-    fullName: 'Pengguna TUDOO',
+    fullName: 'Pengguna TaskFlow',
     email: '',
   ).obs;
 
@@ -56,22 +49,11 @@ class AuthController extends GetxController {
   }
 
   void _loadUiPreferences() {
-<<<<<<< HEAD
     isDarkMode.value =
         prefs.read<bool>(AppConstants.prefDarkModeKey) ?? false;
 
     final rawMembers =
         prefs.read<List<dynamic>>(AppConstants.prefGroupMembersKey);
-=======
-    // GetStorage hanya dipakai untuk data non-sensitif (preferensi UI).
-    // Belum pernah memilih tema -> ikuti tema perangkat (gelap/terang).
-    isDarkMode.value = prefs.read<bool>(AppConstants.prefDarkModeKey) ??
-        (WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-            Brightness.dark);
-    reduceMotion.value = prefs.read<bool>(_prefReduceMotionKey) ?? false;
-    notificationsEnabled.value =
-        prefs.read<bool>(_prefNotificationsKey) ?? true;
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
 
     if (rawMembers != null && rawMembers.isNotEmpty) {
       anggotaKelompok.assignAll(
@@ -91,20 +73,7 @@ class AuthController extends GetxController {
     }
   }
 
-<<<<<<< HEAD
   // MEMERIKSA SESI SAAT APLIKASI DIBUKA
-=======
-  /// Apakah pengguna sudah pernah melewati layar Welcome (disimpan permanen).
-  bool get hasSeenWelcome =>
-      prefs.read<bool>(AppConstants.prefSeenWelcomeKey) ?? false;
-
-  /// Tandai Welcome sudah dilewati agar tidak muncul lagi di pembukaan berikutnya.
-  void markWelcomeSeen() {
-    prefs.write(AppConstants.prefSeenWelcomeKey, true);
-  }
-
-  /// Alur 01: Cek token tersimpan di FlutterSecureStorage saat startup.
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
   Future<void> checkSession({bool autoNavigate = true}) async {
     isCheckingSession.value = true;
 
@@ -146,9 +115,7 @@ class AuthController extends GetxController {
         isLoggedIn.value = false;
 
         if (autoNavigate) {
-          // Welcome hanya untuk pengguna baru; yang sudah pernah melewatinya
-          // langsung ke Login.
-          Get.offAllNamed(hasSeenWelcome ? '/login' : '/welcome');
+          Get.offAllNamed('/login');
         }
       }
     } catch (e) {
@@ -313,15 +280,11 @@ class AuthController extends GetxController {
 
       Get.snackbar(
         'Registrasi Berhasil',
-<<<<<<< HEAD
         'Akun berhasil dibuat dan sesi disimpan.',
-=======
-        'Akun terdaftar. Yuk lengkapi profil Anda.',
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
         snackPosition: SnackPosition.BOTTOM,
       );
 
-      Get.offAllNamed('/profile-setup');
+      Get.offAllNamed('/catatan');
     } catch (e) {
       debugPrint('REGISTER ERROR: $e');
 
@@ -377,37 +340,7 @@ class AuthController extends GetxController {
     );
   }
 
-<<<<<<< HEAD
   // ANGGOTA KELOMPOK
-=======
-  void toggleTheme() {
-    isDarkMode.value = !isDarkMode.value;
-    prefs.write(AppConstants.prefDarkModeKey, isDarkMode.value);
-    Get.changeThemeMode(isDarkMode.value ? ThemeMode.dark : ThemeMode.light);
-  }
-
-  void toggleReduceMotion(bool value) {
-    reduceMotion.value = value;
-    prefs.write(_prefReduceMotionKey, value);
-  }
-
-  void toggleNotificationsEnabled(bool value) {
-    notificationsEnabled.value = value;
-    prefs.write(_prefNotificationsKey, value);
-  }
-
-  /// Simulasi kirim tautan pemulihan kata sandi.
-  Future<void> requestPasswordReset(String email) async {
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    Get.snackbar(
-      'Tautan Reset Terkirim',
-      'Instruksi pemulihan kata sandi dikirim ke ${email.trim()}.',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(12),
-    );
-  }
-
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
   void updateAnggotaKelompok(List<AnggotaKelompok> updated) {
     anggotaKelompok.assignAll(updated);
 
@@ -447,7 +380,6 @@ class AuthController extends GetxController {
       return;
     }
 
-<<<<<<< HEAD
     final derivedName =
         (fallbackName != null && fallbackName.trim().isNotEmpty)
             ? fallbackName.trim()
@@ -455,11 +387,6 @@ class AuthController extends GetxController {
                 ? email.split('@').first
                 : 'Pengguna TaskFlow');
 
-=======
-    final derivedName = (fallbackName != null && fallbackName.trim().isNotEmpty)
-        ? fallbackName.trim()
-        : (email.contains('@') ? email.split('@').first : 'Pengguna TUDOO');
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
     userProfile.value = UserProfile(
       fullName: derivedName,
       email: email,
@@ -470,9 +397,6 @@ class AuthController extends GetxController {
     String? fullName,
     String? roleTitle,
     String? bio,
-    String? avatarId,
-    int? dailyGoal,
-    bool? remindersEnabled,
   }) {
     final current = userProfile.value;
 
@@ -486,22 +410,11 @@ class AuthController extends GetxController {
       roleTitle: (roleTitle != null && roleTitle.trim().isNotEmpty)
           ? roleTitle.trim()
           : current.roleTitle,
-<<<<<<< HEAD
       bio: (bio != null && bio.trim().isNotEmpty)
           ? bio.trim()
           : current.bio,
     );
 
-=======
-      bio: (bio != null && bio.trim().isNotEmpty) ? bio.trim() : current.bio,
-      avatarId: avatarId ?? current.avatarId,
-      dailyGoal: dailyGoal ?? current.dailyGoal,
-      remindersEnabled: remindersEnabled ?? current.remindersEnabled,
-    );
-    if (remindersEnabled != null) {
-      toggleNotificationsEnabled(remindersEnabled);
-    }
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
     userProfile.value = updated;
 
     final key = updated.email.trim().toLowerCase();
@@ -660,9 +573,8 @@ class AuthController extends GetxController {
     });
 
     final payload = encodePart({
-      'sub': 'tudoo-user',
+      'sub': 'unipdu-si-p11',
       'email': email,
-<<<<<<< HEAD
       'name': ?name,
       'prodi': 'Sistem Informasi',
       'iat': DateTime.now().millisecondsSinceEpoch ~/ 1000,
@@ -670,13 +582,6 @@ class AuthController extends GetxController {
 
     const signature = 'UnipduSaintekP11SignatureDemo';
 
-=======
-      if (name != null && name.isNotEmpty) 'name': name,
-      'role': 'Member',
-      'iat': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-    });
-    const signature = 'TudooSessionSignature';
->>>>>>> 29b4f5c (tambah fitur ganti tema dan welcome screen)
     return '$header.$payload.$signature';
   }
 }

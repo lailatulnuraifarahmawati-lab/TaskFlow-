@@ -9,15 +9,14 @@ import 'controllers/auth_controller.dart';
 import 'middleware/auth_middleware.dart';
 import 'pages/daftar_catatan_page.dart';
 import 'pages/login_page.dart';
-import 'pages/profile_setup_page.dart';
+import 'pages/materi_detail_page.dart';
 import 'pages/register_page.dart';
 import 'pages/splash_page.dart';
-import 'pages/welcome_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GetStorage.init();
-  Get.put(AuthController());
+  Get.put(AuthController()); // Daftarkan sekali di awal, dipakai di seluruh app
   runApp(const MyApp());
 }
 
@@ -31,54 +30,36 @@ class MyApp extends StatelessWidget {
     final auth = Get.find<AuthController>();
 
     return Obx(
-      () {
-        final duration = auth.reduceMotion.value
-            ? Duration.zero
-            : const Duration(milliseconds: 220);
-
-        return GetMaterialApp(
-          title: AppConstants.shortTitle,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: auth.isDarkMode.value ? ThemeMode.dark : ThemeMode.light,
-          initialRoute: initialRoute,
-          getPages: [
-            GetPage(name: '/splash', page: () => const SplashPage()),
-            GetPage(
-              name: '/welcome',
-              page: () => const WelcomePage(),
-              transition: Transition.fadeIn,
-              transitionDuration: duration,
-            ),
-            GetPage(
-              name: '/login',
-              page: () => const LoginPage(),
-              transition: Transition.fadeIn,
-              transitionDuration: duration,
-            ),
-            GetPage(
-              name: '/register',
-              page: () => const RegisterPage(),
-              transition: Transition.fadeIn,
-              transitionDuration: duration,
-            ),
-            GetPage(
-              name: '/profile-setup',
-              page: () => const ProfileSetupPage(),
-              middlewares: [AuthMiddleware()],
-              transition: Transition.fadeIn,
-              transitionDuration: duration,
-            ),
-            GetPage(
-              name: '/catatan',
-              page: () => const DaftarCatatanPage(),
-              binding: NotesBinding(),
-              middlewares: [AuthMiddleware()],
-            ),
-          ],
-        );
-      },
+      () => GetMaterialApp(
+        title: AppConstants.shortTitle,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: auth.isDarkMode.value ? ThemeMode.dark : ThemeMode.light,
+        initialRoute: initialRoute,
+        getPages: [
+          GetPage(name: '/splash', page: () => const SplashPage()),
+          GetPage(
+            name: '/login',
+            page: () => const LoginPage(),
+            transition: Transition.fadeIn,
+            transitionDuration: const Duration(milliseconds: 220),
+          ),
+          GetPage(
+            name: '/register',
+            page: () => const RegisterPage(),
+            transition: Transition.fadeIn,
+            transitionDuration: const Duration(milliseconds: 220),
+          ),
+          GetPage(
+            name: '/catatan',
+            page: () => const DaftarCatatanPage(),
+            binding: NotesBinding(),
+            middlewares: [AuthMiddleware()], // Wajib login untuk akses halaman ini
+          ),
+          GetPage(name: '/materi', page: () => const MateriDetailPage()),
+        ],
+      ),
     );
   }
 }
